@@ -238,7 +238,7 @@
   .tx-actions { display: flex; gap: 2px; flex-shrink: 0; }
 
   /* 선택 삭제 */
-  .btn-select-mode {
+  .btn-select-mode { white-space: nowrap;
     background: none; border: 1px solid #30363d;
     color: #8b949e; border-radius: 8px;
     padding: 5px 10px; font-size: 12px; cursor: pointer;
@@ -466,6 +466,30 @@
     #tab4 #yr-summary { grid-column: 1; grid-row: 2 / span 10; position: sticky; top: 12px; }
     #tab4 .yr-summary-box { margin-bottom: 0; }
     #tab4 .yr-section { margin-bottom: 0; }
+  }
+
+  /* 노트북(넓은 화면)용: 내역 / 카테고리 / 자금흐름 / 분석 */
+  @media (min-width: 900px) {
+    #tab1.tab-content, #tab2.tab-content, #tab3.tab-content, #tab5.tab-content {
+      max-width: 1400px; padding: 20px 28px;
+    }
+    /* 내역: 왼쪽 입력창 고정, 오른쪽에 월 요약 + 목록 */
+    #tab1.tab-content.active {
+      display: grid; grid-template-columns: 380px 1fr; gap: 14px 24px; align-items: start;
+    }
+    #tab1 > .card:first-child { grid-column: 1; grid-row: 1 / span 12; position: sticky; top: 90px; }
+    #tab1 > :not(.card:first-child) { grid-column: 2; }
+    /* 카테고리: 왼쪽 예산·그룹, 오른쪽 차트·목록 */
+    #tab3.tab-content.active {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 14px 24px; align-items: start;
+    }
+    #tab3 > .month-nav { grid-column: 1 / -1; }
+    /* 자금흐름: 위 요약은 가로 전체, 수입/보낼 돈은 나란히 */
+    #tab5.tab-content.active {
+      display: grid; grid-template-columns: 1fr 1.6fr; gap: 14px 24px; align-items: start;
+    }
+    #tab5 > .month-nav, #tab5 > .cf-summary, #tab5 > .cf-progress { grid-column: 1 / -1; }
+    #tab5 > .card { margin-bottom: 0; }
   }
   .yr-bar-bg { background: #21262d; border-radius: 4px; height: 6px; overflow: hidden; margin: 4px 0; }
   .yr-bar    { height: 6px; border-radius: 4px; }
@@ -998,7 +1022,7 @@
 
   <!-- 백업 -->
   <div class="backup-row">
-    <button class="btn-backup" onclick="exportJSON()">📥 데이터 백업</button>
+    <button class="btn-backup" onclick="exportJSON()">📥 데이터 백업 (연예산 포함)</button>
     <button class="btn-backup" onclick="document.getElementById('importFile').click()">📤 데이터 복원</button>
     <input type="file" id="importFile" accept=".json" onchange="importJSON(event)">
   </div>
@@ -1937,7 +1961,16 @@ function renderTab3() {
 }
 
 function exportJSON() {
-  const data = loadData();
+  // 폰 → 노트북 이전용: 내역 + 연예산 + 자금흐름 + 자동추천 기록까지 전부 담는다
+  const data = {
+    app: 'hanna_budget',
+    version: 2,
+    exportedAt: new Date().toISOString(),
+    transactions: loadData().transactions,
+    annual:   loadAnnual(),
+    learn:    loadBudgetLearn(),
+    cashflow: loadCashflow(),
+  };
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -1956,10 +1989,15 @@ function importJSON(e) {
     try {
       const data = JSON.parse(ev.target.result);
       if (!data.transactions) throw new Error();
-      if (confirm(`${data.transactions.length}개의 내역을 불러올까요?\n기존 데이터는 덮어씌워집니다.`)) {
-        saveData(data);
+      const extra = (data.annual ? ' + 연예산' : '') + (data.cashflow ? ' + 자금흐름' : '');
+      const keep  = data.annual ? '' : '\n(이 파일에는 연예산이 없어서 연예산은 그대로 두어요)';
+      if (confirm(`${data.transactions.length}개의 내역${extra}을 불러올까요?\n지금 이 기기의 데이터는 덮어씌워집니다.${keep}`)) {
+        saveData({ transactions: data.transactions });
+        if (data.annual)   saveAnnual(data.annual);
+        if (data.learn)    saveBudgetLearn(data.learn);
+        if (data.cashflow) saveCashflow(data.cashflow);
         renderAll();
-        alert('데이터를 불러왔습니다!');
+        alert('데이터를 불러왔습니다!' + (data.annual ? ' (연예산 포함)' : ''));
       }
     } catch { alert('올바른 백업 파일이 아닙니다.'); }
     e.target.value = '';
