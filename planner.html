@@ -974,7 +974,7 @@ function renderBookCard() {
   const loose = books.filter(b => !linked.has(String(b.id)));
   const looseHtml = loose.length ? `<div style="font-size:11px;font-weight:800;color:#8a8f9c;margin:10px 0 4px">루틴 없는 책</div>` + loose.map(b => {
     const i = info(b);
-    return `<div class="book-row ${i.sleep ? 'sleep' : ''}" style="padding:6px 8px">
+    return `<div class="book-row ${i.sleep ? 'sleep' : ''}" style="padding:6px 8px;cursor:grab" draggable="true" ondragstart="dragFromList(event,'b',${b.id})">
       <div class="bt" style="font-size:12px">${i.sleep ? '😴' : '📖'} 『${escHtml(b.title)}』</div>
       <div class="bm"><span style="color:#c0392b;text-decoration:underline;cursor:pointer" onclick="openRoutinePickerForBook(${b.id})">눌러서 루틴 연결</span> · ${i.gap === 0 ? '오늘 추가' : `${i.gap}일째 안 읽음`}${b.total ? ` · ${b.current || 0}/${b.total}쪽` : ''}</div>
       ${i.sleep ? `<div class="bb"><button onclick="bookKeep(${b.id})">계속 읽기</button><button onclick="bookHold(${b.id})">보류</button><button onclick="bookGiveUp(${b.id})" style="color:#c0392b">포기</button></div>` : ''}
@@ -1011,6 +1011,7 @@ function openRoutinePickerForBook(bookId) {
   ov.id = 'bookPickerOverlay';
   ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:90;display:flex;align-items:center;justify-content:center;padding:20px';
   ov.onclick = e => { if (e.target === ov) ov.remove(); };
+  ov.onclick = e => { if (e.target === ov) { ov.remove(); window._pendingBookDrop = null; } };
   ov.innerHTML = `<div style="background:#fff;border-radius:16px;padding:18px;width:100%;max-width:360px;max-height:80vh;overflow:auto">
     <div style="font-weight:800;margin-bottom:4px">📖 ${escHtml(b.title)}</div>
     <div style="font-size:12px;color:#6b7280;margin-bottom:12px">이 책은 어느 루틴에서 읽어? (그 루틴에 원래 있던 책은 바뀌어)</div>
@@ -1105,6 +1106,11 @@ function weekGain(b) {
   const m = fmtDate(mon);
   return Object.entries(b.pageGain || {}).reduce((a, [d, g]) => d >= m && d <= plannerToday() ? a + (+g || 0) : a, 0);
 }
+// 끌어 놓기와 똑같이 루틴을 시간표 한 칸에 놓기 (분 단위 위치 유지)
+function placeRoutineAt(routineId, col, hour, min) {
+  dropOnSlot({ preventDefault() {}, currentTarget: { classList: { remove() {} }, getBoundingClientRect: () => ({ left: 0, width: 60 }) }, clientX: (min || 0) + 1,
+    dataTransfer: { getData: () => JSON.stringify({ src: 'list', type: 'r', id: routineId }) } }, col, hour);
+}
 function linkRoutineBook(routineId, bookId) {
   save('routines', load('routines', []).map(r => {
     if (r.id !== routineId) return r;
@@ -1112,6 +1118,8 @@ function linkRoutineBook(routineId, bookId) {
   }));
   const ov = document.getElementById('bookPickerOverlay'); if (ov) ov.remove();
   renderAll();
+  const pd = window._pendingBookDrop; window._pendingBookDrop = null;
+  if (pd && bookId && pd.bookId === bookId) placeRoutineAt(routineId, pd.col, pd.hour, pd.min);
 }
 function bookKeep(id) {   // 계속 읽기: 일주일 동안 😴 알림 끄기
   const d = new Date(plannerToday() + 'T00:00:00'); d.setDate(d.getDate() + BOOK_SLEEP_DAYS);
@@ -1221,7 +1229,7 @@ function renderChip(c, idx, hour, routines, todos, col, pos) {
     const resizeHandle = `<div class="resize-handle" onmousedown="startResize(event,'${col}',${hour},${idx})" onclick="event.stopPropagation()" title="끌어서 실제 걸린 시간 조절"></div>`;
     return `<span class="chip chip-block ${done ? 'done' : ''}" style="left:${leftPct.toFixed(3)}%;width:${widthPct.toFixed(3)}%;top:${topPx}px;background:${bg};border-color:${color}" draggable="true"${hoverAttrs}
       ${clickAttrs}>
-      ${minHtml}${c.late ? '<span title="계획보다 늦어서 체크 안 됨">⏰</span>' : ''}
+      ${minHtml}${c.late ? '<span title="계획보다 늦어서 체크 안 됨">⏰</span>' : (done && c.t === 'r') ? '<span title="완료됨 (비서앱 루틴에도 체크)" style="color:#16a34a;font-weight:900;flex-shrink:0">✓</span>' : ''}
       ${emoji ? `<span class="chip-emoji">${emoji}</span>` : ''}<span class="chip-text">${escHtml(text)}</span>
       ${memoHtml}
       ${removeBtn}
@@ -1674,6 +1682,13 @@ function dropOnSlot(e, col, hour) {
   let data;
   try { data = JSON.parse(e.dataTransfer.getData('text/plain')); } catch { return; }
   const min = computeDropMinute(e);
+  // 루틴 없는 책을 끌어 놓음 → 어느 루틴으로 읽었는지 고르면 그 루틴을 이 자리에 놓음
+  if (data.src === 'list' && data.type === 'b') {
+    window._pendingBookDrop = { bookId: data.id, col, hour, min };
+    openRoutinePickerForBook(data.id);
+    showToast('📖 이 책은 연결된 루틴이 없어. 어느 루틴으로 읽었는지 골라 줘');
+    return;
+  }
   const day = getDay();
   const arrName = colArrName(col);
   let chip = null;
@@ -1812,6 +1827,10 @@ function dropOnCeo(e, k, max) {
     const t = load('todos', []).find(x => x.id === id);
     if (!t) return;
     text = t.text;
+  } else if (type === 'b') {
+    const bk = load('books', []).find(x => x.id === id);
+    if (!bk) return;
+    text = `📖 『${bk.title}』`;
   }
   text = String(text).trim();
   if (!text) return;
