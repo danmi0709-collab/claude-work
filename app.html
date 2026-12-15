@@ -2730,7 +2730,9 @@ function toggleRoutine(id) {
     saveBooks(getBooks().map(b => {
       if (String(b.id) !== String(rr.bookId)) return b;
       const s = new Set(b.readDates || []); on ? s.add(td) : s.delete(td);
-      return { ...b, readDates: [...s].sort() };
+      const n = { ...b, readDates: [...s].sort() };
+      if (on && b.status === 'planned' && b.heldAt) { n.status = 'reading'; delete n.heldAt; delete n.snoozeUntil; showToast(`▶️ 『${b.title}』 다시 읽는 중으로 돌렸어요`); }   // 플래너에서 보류한 책을 다시 읽음
+      return n;
     }));
   }
   renderRoutines();

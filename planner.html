@@ -887,16 +887,27 @@ function bookLastRead(b) {
 function markBookRead(routineId, on) {
   const r = load('routines', []).find(x => x.id === routineId);
   if (!r || !r.bookId) return;
+  let revived = null;
   save('books', load('books', []).map(b => {
     if (String(b.id) !== String(r.bookId)) return b;
     const s = new Set(b.readDates || []);
     on ? s.add(viewDate) : s.delete(viewDate);
-    return { ...b, readDates: [...s].sort() };
+    const n = { ...b, readDates: [...s].sort() };
+    if (on && b.status === 'planned' && b.heldAt) { n.status = 'reading'; delete n.heldAt; delete n.snoozeUntil; revived = b.title; }   // 보류했던 책을 다시 읽음 → 읽는 중으로
+    return n;
   }));
+  if (revived) showToast(`▶️ 『${revived}』 다시 읽는 중으로 돌렸어`);
+}
+// 보류 중인 책(루틴 연결은 그대로 둠): 그 루틴을 하면 자동으로 읽는 중으로 돌아옴
+function heldBook(r) {
+  if (!r || !r.bookId) return null;
+  const b = load('books', []).find(x => String(x.id) === String(r.bookId));
+  return b && b.status === 'planned' && b.heldAt ? b : null;
 }
 function bookTagHtml(r) {
   if (!isReadingRoutine(r)) return '';
-  const b = linkedBook(r);
+  const b = linkedBook(r), h = !b && heldBook(r);
+  if (h) return `<span class="book-tag empty" title="보류 중 · 이 루틴을 하면 다시 읽는 중으로 돌아와 (눌러서 다른 책 고르기)" onclick="event.stopPropagation();openBookPicker(${r.id})" ondragstart="event.stopPropagation()">⏸️ ${escHtml(h.title)}</span>`;
   return `<span class="book-tag ${b ? '' : 'empty'}" title="${b ? escHtml(b.title) + ' (눌러서 바꾸기)' : '이 루틴에서 읽는 책 고르기'}" onclick="event.stopPropagation();openBookPicker(${r.id})" ondragstart="event.stopPropagation()">📖 ${b ? escHtml(b.title) : '책 고르기'}</span>`;
 }
 function renderBookCard() {
@@ -956,6 +967,49 @@ function openRoutinePickerForBook(bookId) {
   </div>`;
   document.body.appendChild(ov);
 }
+// DO에 놓은 독서 루틴 → "지금 몇 쪽까지?" 창. 넣으면 비서앱 독서탭 쪽수(current)도 같이 바뀜
+function askBookPage(routineId) {
+  const r = load('routines', []).find(x => x.id === routineId);
+  const b = linkedBook(r);
+  if (!b) return;
+  const old = document.getElementById('bookPageOverlay'); if (old) old.remove();
+  const ov = document.createElement('div');
+  ov.id = 'bookPageOverlay';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:95;display:flex;align-items:center;justify-content:center;padding:20px';
+  ov.onclick = e => { if (e.target === ov) ov.remove(); };
+  ov.innerHTML = `<div style="background:#fff;border-radius:16px;padding:18px;width:100%;max-width:320px">
+    <div style="font-weight:800;margin-bottom:2px">📖 『${escHtml(b.title)}』</div>
+    <div style="font-size:12px;color:#6b7280;margin-bottom:12px">지금 몇 쪽까지 읽었어?${b.total ? ` (전체 ${b.total}쪽)` : ''}</div>
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
+      <input id="bookPageInput" type="number" inputmode="numeric" min="0" ${b.total ? `max="${b.total}"` : ''} value="${b.current || ''}" placeholder="쪽"
+        style="flex:1;padding:10px 12px;border:1.5px solid #e2e4ec;border-radius:10px;font-size:20px;font-weight:800;font-family:inherit;text-align:center">
+      <span style="font-size:13px;color:#6b7280">쪽</span>
+    </div>
+    <div style="font-size:11px;color:#9aa0ad;margin-bottom:10px">지난 기록: ${b.current || 0}쪽</div>
+    <div style="display:flex;gap:6px">
+      <button onclick="document.getElementById('bookPageOverlay').remove()" style="flex:1;border:1.5px solid #e2e4ec;background:#fff;border-radius:10px;padding:10px;font-weight:700;cursor:pointer;font-family:inherit">나중에</button>
+      <button onclick="saveBookPage(${b.id})" style="flex:2;border:none;background:#667eea;color:#fff;border-radius:10px;padding:10px;font-weight:800;cursor:pointer;font-family:inherit">저장</button>
+    </div>
+  </div>`;
+  document.body.appendChild(ov);
+  const inp = document.getElementById('bookPageInput');
+  inp.onkeydown = e => { if (e.key === 'Enter') saveBookPage(b.id); };
+  setTimeout(() => { inp.focus(); inp.select(); }, 50);
+}
+function saveBookPage(bookId) {
+  const v = parseInt(document.getElementById('bookPageInput').value);
+  if (isNaN(v) || v < 0) { showToast('쪽수를 숫자로 넣어 줘'); return; }
+  let msg = '', done = false;
+  save('books', load('books', []).map(b => {
+    if (b.id !== bookId) return b;
+    const cur = b.total ? Math.min(v, b.total) : v, gain = cur - (b.current || 0);
+    done = !!(b.total && cur >= b.total);
+    msg = done ? `🎉 『${b.title}』 완독! 비서앱 독서탭에서 완독 기록을 남겨 줘` : `📖 ${cur}쪽 저장${gain > 0 ? ` (+${gain}쪽)` : ''}`;
+    return { ...b, current: cur, readDates: [...new Set([...(b.readDates || []), viewDate])].sort() };
+  }));
+  document.getElementById('bookPageOverlay').remove();
+  showToast(msg); renderAll();
+}
 function linkRoutineBook(routineId, bookId) {
   save('routines', load('routines', []).map(r => {
     if (r.id !== routineId) return r;
@@ -971,9 +1025,9 @@ function bookKeep(id) {   // 계속 읽기: 일주일 동안 😴 알림 끄기
 }
 function bookHold(id) {   // 보류: 비서앱 독서예정으로 돌림, 연결된 루틴은 책을 다시 고르게
   const b = load('books', []).find(x => x.id === id); if (!b) return;
-  if (!confirm(`『${b.title}』을 보류할까?\n비서앱 독서탭의 '읽을 예정'으로 옮겨져.`)) return;
-  save('books', load('books', []).map(x => x.id === id ? { ...x, status: 'planned' } : x));
-  showToast('⏸️ 보류했어 · 루틴에 다음 책을 골라 줘'); renderAll();
+  if (!confirm(`『${b.title}』을 보류할까?\n비서앱 독서탭의 '읽을 예정'으로 옮겨져.\n연결된 루틴을 다시 하면 자동으로 읽는 중으로 돌아와.`)) return;
+  save('books', load('books', []).map(x => x.id === id ? { ...x, status: 'planned', heldAt: plannerToday() } : x));
+  showToast('⏸️ 보류했어 · 연결된 루틴을 다시 하면 읽는 중으로 돌아와'); renderAll();
 }
 function bookGiveUp(id) {   // 포기: 비서앱과 같은 '읽다 만 책장'으로
   const b = load('books', []).find(x => x.id === id); if (!b) return;
@@ -1043,7 +1097,7 @@ function renderChip(c, idx, hour, routines, todos, col, pos) {
   let text = c.text, done = false, color = '#888', bg = '#f0f1f7', isPinned = false, emoji = '';
   if (c.t === 'r') {
     const r = routines.find(x => x.id === c.id);
-    if (r) { text = r.text; done = (r.doneDates || []).includes(viewDate); isPinned = !!r.startTime; const bk = linkedBook(r); if (bk) text += ` 『${bk.title}』`; }
+    if (r) { text = r.text; done = (r.doneDates || []).includes(viewDate); isPinned = !!r.startTime; const bk = linkedBook(r) || heldBook(r); if (bk) text += ` 『${bk.title}』`; }
     emoji = routineEmoji(r || { text: c.text });
     const cat = catOf(c.cat);
     color = cat.color; bg = cat.light;
@@ -1570,6 +1624,8 @@ function dropOnSlot(e, col, hour) {
   day[arrName][hour].push(chip);
   saveDay(day);
   renderAll();
+  // 책 연결 루틴을 DO로 가져오면(DO 안에서 옮기기는 제외) 지금 읽은 쪽 묻기
+  if (col === 'do' && chip.t === 'r' && !(data.src === 'slot' && data.col === 'do')) askBookPage(chip.id);
 }
 
 // ============================================================
