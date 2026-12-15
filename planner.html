@@ -910,6 +910,8 @@ function bookTagHtml(r) {
   if (h) return `<span class="book-tag empty" title="보류 중 · 이 루틴을 하면 다시 읽는 중으로 돌아와 (눌러서 다른 책 고르기)" onclick="event.stopPropagation();openBookPicker(${r.id})" ondragstart="event.stopPropagation()">⏸️ ${escHtml(h.title)}</span>`;
   return `<span class="book-tag ${b ? '' : 'empty'}" title="${b ? escHtml(b.title) + ' (눌러서 바꾸기)' : '이 루틴에서 읽는 책 고르기'}" onclick="event.stopPropagation();openBookPicker(${r.id})" ondragstart="event.stopPropagation()">📖 ${b ? escHtml(b.title) : '책 고르기'}</span>`;
 }
+// 책 박스를 끌면 연결된 루틴을 끄는 것과 같다. 루틴이 여럿이면 오늘 예정인 것 먼저
+const bookRoutine = rs => rs.find(r => isScheduledOn(r, viewDate)) || rs[0];
 function renderBookCard() {
   const el = document.getElementById('bookList');
   if (!el) return;
@@ -923,10 +925,10 @@ function renderBookCard() {
     return { b, gap, rs, sleep, read: (b.readDates || []).includes(t) };
   }).sort((x, y) => (y.sleep - x.sleep) || (y.gap - x.gap));
   el.innerHTML = rows.map(({ b, gap, rs, sleep, read }) => `
-    <div class="book-row ${sleep ? 'sleep' : ''}">
+    <div class="book-row ${sleep ? 'sleep' : ''}"${rs.length ? ` draggable="true" style="cursor:grab" title="끌어서 시간표에 놓으면 '${escHtml(bookRoutine(rs).text)}' 루틴과 똑같이 처리돼" ondragstart="dragFromList(event,'r',${bookRoutine(rs).id})"` : ''}>
       <div class="bt">${sleep ? '😴 ' : read ? '✅ ' : '📖 '}${escHtml(b.title)}</div>
       <div class="bm">${rs.length ? rs.map(r => routineEmoji(r) + ' ' + escHtml(r.text)).join(' · ') : `<span style="color:#c0392b;text-decoration:underline;cursor:pointer" onclick="openRoutinePickerForBook(${b.id})">연결된 루틴 없음 · 눌러서 연결</span>`}
-        · ${read ? '오늘 읽음' : gap === 0 ? '오늘 추가' : `${gap}일째 안 읽음`}${b.total ? ` · ${b.current || 0}/${b.total}쪽` : ''}</div>
+        · ${read ? '오늘 읽음' : gap === 0 ? '오늘 추가' : `${gap}일째 안 읽음`}${b.total ? ` · ${b.current || 0}/${b.total}쪽` : ''}${weekGain(b) ? ` · <b style="color:#2e7d32">이번 주 +${weekGain(b)}쪽</b>` : ''}</div>
       ${sleep ? `<div class="bb">
         <button onclick="bookKeep(${b.id})">계속 읽기</button>
         <button onclick="bookHold(${b.id})">보류</button>
@@ -1004,11 +1006,55 @@ function saveBookPage(bookId) {
     if (b.id !== bookId) return b;
     const cur = b.total ? Math.min(v, b.total) : v, gain = cur - (b.current || 0);
     done = !!(b.total && cur >= b.total);
-    msg = done ? `🎉 『${b.title}』 완독! 비서앱 독서탭에서 완독 기록을 남겨 줘` : `📖 ${cur}쪽 저장${gain > 0 ? ` (+${gain}쪽)` : ''}`;
-    return { ...b, current: cur, readDates: [...new Set([...(b.readDates || []), viewDate])].sort() };
+    msg = `📖 ${cur}쪽 저장${gain > 0 ? ` (+${gain}쪽)` : ''}`;
+    const pg = { ...(b.pageGain || {}) }; if (gain) pg[viewDate] = (pg[viewDate] || 0) + gain;   // 날짜별 늘어난 쪽 (주간 합계·노션 리포트용)
+    return { ...b, current: cur, pageGain: pg, readDates: [...new Set([...(b.readDates || []), viewDate])].sort() };
   }));
   document.getElementById('bookPageOverlay').remove();
-  showToast(msg); renderAll();
+  renderAll();
+  if (done) openCompleteBook(bookId); else showToast(msg);
+}
+// 🏆 완독: 비서앱 독서탭과 똑같이 별점·한줄평 받고 명예의 전당(hallOfFame)으로
+let _cbStar = 0;
+function openCompleteBook(bookId) {
+  const b = load('books', []).find(x => x.id === bookId); if (!b) return;
+  _cbStar = 0;
+  const ov = document.createElement('div');
+  ov.id = 'completeBookOverlayP';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:96;display:flex;align-items:center;justify-content:center;padding:20px';
+  ov.innerHTML = `<div style="background:#fff;border-radius:16px;padding:20px;width:100%;max-width:340px;text-align:center">
+    <div style="font-size:34px">🎉</div>
+    <div style="font-weight:800;font-size:16px;margin:4px 0 2px">『${escHtml(b.title)}』 완독!</div>
+    <div style="font-size:12px;color:#6b7280;margin-bottom:10px">별점과 한 줄 평을 남기면 명예의 전당에 올라가</div>
+    <div id="cbStars" style="margin-bottom:10px"></div>
+    <textarea id="cbReview" lang="ko" placeholder="한 줄 평 (선택)" style="width:100%;box-sizing:border-box;min-height:64px;padding:10px;border:1.5px solid #e2e4ec;border-radius:10px;font-family:inherit;font-size:13px;margin-bottom:12px"></textarea>
+    <div style="display:flex;gap:6px">
+      <button onclick="document.getElementById('completeBookOverlayP').remove();showToast('완독 기록은 나중에 비서앱 독서탭에서 남겨도 돼')" style="flex:1;border:1.5px solid #e2e4ec;background:#fff;border-radius:10px;padding:10px;font-weight:700;cursor:pointer;font-family:inherit">나중에</button>
+      <button onclick="confirmCompleteBookP(${b.id})" style="flex:2;border:none;background:#e0b100;color:#fff;border-radius:10px;padding:10px;font-weight:800;cursor:pointer;font-family:inherit">🏆 명예의 전당 올리기</button>
+    </div>
+  </div>`;
+  document.body.appendChild(ov);
+  renderCbStars();
+}
+function renderCbStars() {
+  document.getElementById('cbStars').innerHTML = [1,2,3,4,5].map(i => `<span onclick="_cbStar=${i};renderCbStars()" style="font-size:30px;cursor:pointer;color:#e0b100">${i <= _cbStar ? '★' : '☆'}</span>`).join('');
+}
+function confirmCompleteBookP(bookId) {
+  const b = load('books', []).find(x => x.id === bookId); if (!b) return;
+  const review = document.getElementById('cbReview').value.trim();
+  const hall = load('hallOfFame', []);
+  hall.unshift({ ...b, completedAt: plannerToday(), star: _cbStar, review });
+  save('hallOfFame', hall);
+  save('books', load('books', []).filter(x => x.id !== bookId));
+  document.getElementById('completeBookOverlayP').remove();
+  showToast('🏆 명예의 전당에 올랐어! 루틴에 다음 책을 골라 줘');
+  renderAll();
+}
+// 이번 주(월~일, 플래너 기준) 늘어난 쪽
+function weekGain(b) {
+  const t = new Date(plannerToday() + 'T00:00:00'), mon = new Date(t); mon.setDate(t.getDate() - ((t.getDay() + 6) % 7));
+  const m = fmtDate(mon);
+  return Object.entries(b.pageGain || {}).reduce((a, [d, g]) => d >= m && d <= plannerToday() ? a + (+g || 0) : a, 0);
 }
 function linkRoutineBook(routineId, bookId) {
   save('routines', load('routines', []).map(r => {
@@ -1879,7 +1925,7 @@ const FIREBASE_CONFIG = {
 const PLANNER_SYNC_KEYS = [
   'todos','routines','catNames','ceoDaily','plannerData','routineLog',
   'gratitude','reflections','sleepLog','phoneUsage','moods','moodEnergy','weightLog',
-  'books','giveUpShelf'   // 📚 지금 읽는 책 (비서앱 독서탭)
+  'books','giveUpShelf','hallOfFame'   // 📚 지금 읽는 책 (비서앱 독서탭)
 ];
 let fbUser = null, fbRef = null;
 const DEVICE_ID = (() => {
