@@ -1251,6 +1251,7 @@
         <button class="btn btn-primary" onclick="addBook()" style="width:100%;margin-bottom:4px">추가</button>
       </div>
     </div>
+    <div id="bookRoutineBox"></div>
     <div id="bookList"></div>
     <div id="plannedBookList"></div>
     <div id="hallOfFame"></div>
@@ -4241,8 +4242,54 @@ function savePlannedEdit(id) {
   showToast('✅ 수정됐어요!');
 }
 
+// 📚 독서 루틴 ↔ 책 (하루 플래너 '지금 읽는 책'과 같은 연결 routine.bookId)
+// 직접 정한 값(reading: true/false)이 먼저, 없으면 책 연결·이름 속 낱말(독서·읽·책·원서·자기계발서·시집·완독·필사)로 추측
+const isReadingRoutineA = r => r.reading === false ? false : r.reading === true || !!r.bookId || /독서|읽|책|원서|자기계발서|시집|완독|필사/.test(r.text || '');
+function setReadingFlagA(id, on) {
+  saveRoutines(getRoutines().map(r => r.id === id ? { ...r, reading: on } : r));
+  renderBooks();
+  showToast(on ? '📚 독서 루틴으로 넣었어요' : '↩️ 독서 루틴에서 뺐어요');
+}
+function renderBookRoutineBox() {
+  const el = document.getElementById('bookRoutineBox');
+  if (!el) return;
+  const rs = getRoutines().filter(r => !r.paused && isReadingRoutineA(r));
+  const others = getRoutines().filter(r => !r.paused && !isReadingRoutineA(r));
+  const reading = getBooks().filter(b => !b.status || b.status === 'reading');
+  el.innerHTML = `<div class="card" style="margin-bottom:12px">
+    <div style="font-size:14px;font-weight:800;margin-bottom:8px">🔁 독서 루틴 <span style="font-size:11px;color:#888;font-weight:600">· 루틴마다 지금 읽는 책 (플래너와 같이 바뀜)</span></div>
+    ${rs.map(r => {
+      const b = getBooks().find(x => String(x.id) === String(r.bookId));
+      const held = b && b.status === 'planned' && b.heldAt;
+      const ok = b && (!b.status || b.status === 'reading');
+      return `<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid #f0f0f3">
+        <span style="font-size:18px">${r.emoji || getRoutineEmoji(r.text)}</span>
+        <span style="flex:1;min-width:0;font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(r.text)}${held ? ' <span style="font-size:10px;color:#888">⏸️ 보류 중</span>' : ''}</span>
+        <select onchange="setRoutineBook(${r.id}, this.value)" style="max-width:48%;padding:5px 6px;border-radius:8px;border:1.5px solid ${ok ? '#f0d78c' : '#f0b27a'};background:${ok ? '#fff8e1' : '#fff4e6'};font-size:12px;font-family:inherit">
+          <option value="">${held ? '『' + escHtml(b.title) + '』 (보류)' : '🔍 책 고르는 중'}</option>
+          ${reading.map(x => `<option value="${x.id}" ${ok && x.id === b.id ? 'selected' : ''}>${escHtml(x.title)}</option>`).join('')}
+        </select>
+        <button onclick="setReadingFlagA(${r.id},false)" title="독서 루틴 아님" style="border:none;background:none;color:#bbb;cursor:pointer;font-size:13px;padding:2px">✕</button>
+      </div>`;
+    }).join('')}
+    ${others.length ? `<select onchange="if(this.value)setReadingFlagA(+this.value,true)" style="width:100%;margin-top:8px;padding:7px 8px;border:1.5px dashed #ddd;border-radius:9px;background:#fff;color:#888;font-size:12px;font-family:inherit">
+      <option value="">＋ 다른 루틴을 독서 루틴으로…</option>${others.map(r => `<option value="${r.id}">${r.emoji || getRoutineEmoji(r.text)} ${escHtml(r.text)}</option>`).join('')}</select>` : ''}
+  </div>`;
+}
+function setRoutineBook(id, bookId) {
+  saveRoutines(getRoutines().map(r => {
+    if (r.id !== id) return r;
+    const n = { ...r };
+    if (bookId) n.bookId = +bookId; else if (!(getBooks().find(b => String(b.id) === String(r.bookId) && b.status === 'planned' && b.heldAt))) delete n.bookId;
+    return n;
+  }));
+  renderBooks();
+  showToast(bookId ? '📖 루틴에 책을 연결했어요' : '🔍 책 고르는 중으로 바꿨어요');
+}
+
 function renderBooks() {
   carryOverBooks();
+  renderBookRoutineBox();
   renderHallOfFame();
   renderGiveUpShelf();
   const books = getBooks();
