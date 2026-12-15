@@ -317,7 +317,7 @@
 <body>
 
 <header>
-  <h1>🗓️ 하루 플래너</h1>
+  <div><h1>🗓️ 하루 플래너</h1><div id="stockTicker" style="display:none;font-size:12px;font-weight:700;margin-top:2px;white-space:nowrap"></div></div>
   <div class="date-nav">
     <button onclick="moveDate(-1)">◀</button>
     <div>
@@ -464,6 +464,7 @@ function getCatNames() {
 
 function fmtDate(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
 // 플래너 기준 "오늘": 새벽 3시 전이면 전날로 취급
+function prevDateOf(t) { const d = new Date(t + 'T00:00:00'); d.setDate(d.getDate() - 1); return fmtDate(d); }
 function plannerToday() {
   const n = new Date();
   if (n.getHours() < 3) n.setDate(n.getDate() - 1);
@@ -874,7 +875,7 @@ function renderChip(c, idx, hour, routines, todos, col, pos) {
     const resizeHandle = `<div class="resize-handle" onmousedown="startResize(event,'${col}',${hour},${idx})" onclick="event.stopPropagation()" title="끌어서 실제 걸린 시간 조절"></div>`;
     return `<span class="chip chip-block ${done ? 'done' : ''}" style="left:${leftPct.toFixed(3)}%;width:${widthPct.toFixed(3)}%;top:${topPx}px;background:${bg};border-color:${color}" draggable="true"${hoverAttrs}
       ${clickAttrs}>
-      ${minHtml}
+      ${minHtml}${c.late ? '<span title="계획보다 늦어서 체크 안 됨">⏰</span>' : ''}
       <span class="chip-text">${escHtml(text)}</span>
       ${memoHtml}
       ${removeBtn}
@@ -1231,11 +1232,47 @@ function unmarkChipDone(chip) {
     save('todos', load('todos', []).map(t => t.id === chip.id ? { ...t, done: false } : t));
   }
 }
+// ── 기상·취침: DO 시각이 계획보다 늦으면 완료 안 됨 + 오늘기록(수면)에 자동 입력 ──
+// 수면 기록 규칙(비서앱 건강탭과 같음): 그날 밤 취침 = sleepLog[그날].bed, 그날 아침 기상 = sleepLog[그날].wake
+const hhmm = (h, m) => `${String(h).padStart(2, '0')}:${String(m || 0).padStart(2, '0')}`;
+const dayOrder = t => { const [h, m] = String(t).split(':').map(Number); return HOURS.indexOf(h) * 60 + (m || 0); }; // 새벽 0~2시는 밤 11시 뒤로
+function sleepKind(chip) {
+  if (chip.t !== 'r') return null;
+  const r = load('routines', []).find(x => x.id === chip.id);
+  const txt = (r ? r.text : chip.text) || '';
+  return /기상/.test(txt) ? 'wake' : /취침/.test(txt) ? 'bed' : null;
+}
+function planTimeOf(chipId, day) {
+  let best = null;
+  HOURS.forEach(h => (day.slots[h] || []).forEach(c => {
+    if (c.t === 'r' && c.id === chipId) { const t = hhmm(h, c.min); if (best === null || dayOrder(t) < dayOrder(best)) best = t; }
+  }));
+  if (best) return best;
+  const r = load('routines', []).find(x => x.id === chipId);
+  return r && /^\d{1,2}:\d{2}$/.test(r.startTime || '') ? r.startTime.padStart(5, '0') : null;
+}
+function applySleepRule(chip, hour, day) {
+  const kind = sleepKind(chip);
+  if (!kind) return false;
+  const t = hhmm(hour, chip.min), plan = planTimeOf(chip.id, day);
+  chip.late = !!(plan && dayOrder(t) > dayOrder(plan));
+  if (chip.late) unmarkChipDone(chip); else markChipDone(chip);
+  const sl = load('sleepLog', {});
+  sl[viewDate] = { ...(sl[viewDate] || {}), [kind]: t };
+  save('sleepLog', sl);
+  const what = kind === 'wake' ? `🌅 기상 ${t} → 오늘기록에 입력` : `🌙 취침 ${t} → 내일 오늘기록 '전날 취침'에 입력`;
+  showToast(chip.late ? `⏰ 계획(${plan})보다 늦어서 체크 안 됨 · ${what}` : `✅ ${what}`);
+  return true;
+}
 function removeChip(col, hour, idx) {
   const day = getDay();
   const arr = day[colArrName(col)];
   const chip = (arr[hour] || [])[idx];
-  if (chip && col === 'do') unmarkChipDone(chip);
+  if (chip && col === 'do') {
+    unmarkChipDone(chip);
+    const kind = sleepKind(chip), sl = load('sleepLog', {});
+    if (kind && sl[viewDate] && sl[viewDate][kind] === hhmm(hour, chip.min)) { sl[viewDate] = { ...sl[viewDate], [kind]: '' }; save('sleepLog', sl); }
+  }
   (arr[hour] || []).splice(idx, 1);
   saveDay(day);
   renderAll();
@@ -1328,7 +1365,7 @@ function dropOnSlot(e, col, hour) {
   }
   if (!chip) return;
   chip.min = min;
-  if (col === 'do') markChipDone(chip); // DO에 놓이면 곧 실제로 한 것 → 자동 완료 처리
+  if (col === 'do' && !applySleepRule(chip, hour, day)) markChipDone(chip); // DO에 놓이면 곧 실제로 한 것 → 자동 완료 처리 (기상·취침은 계획 시각 규칙)
   if (!day[arrName][hour]) day[arrName][hour] = [];
   day[arrName][hour].push(chip);
   saveDay(day);
@@ -1422,8 +1459,8 @@ function scheduleRecordAutoSave() {
 }
 function loadRecord() {
   const t = viewDate;
-  const sleep = load('sleepLog', {})[t] || {};
-  document.getElementById('recBed').value = sleep.bed || '';
+  const slog = load('sleepLog', {}), sleep = slog[t] || {};
+  document.getElementById('recBed').value = (slog[prevDateOf(t)] || {}).bed || '';   // 전날 취침 = 어젯밤 기록
   document.getElementById('recWake').value = sleep.wake || '';
   document.getElementById('recWeight').value = load('weightLog', {})[t] || '';
   document.getElementById('recPhone').value = load('phoneUsage', {})[t] || '';
@@ -1445,8 +1482,9 @@ function saveRecord(silent) {
   const bed = document.getElementById('recBed').value;
   const wake = document.getElementById('recWake').value;
   if (bed || wake) {
-    const sl = load('sleepLog', {});
-    sl[t] = { ...(sl[t] || {}), bed: bed || '', wake: wake || '' };
+    const sl = load('sleepLog', {}), y = prevDateOf(t);
+    sl[y] = { ...(sl[y] || {}), bed: bed || '' };          // 전날 취침은 어젯밤(전날 날짜)에 저장 — 비서앱 건강탭과 같은 규칙
+    sl[t] = { ...(sl[t] || {}), wake: wake || '' };
     save('sleepLog', sl);
     saved.push('수면');
   }
@@ -1521,8 +1559,42 @@ function showToast(msg) {
   t._tm = setTimeout(() => t.classList.remove('show'), 2200);
 }
 
+// ── 홍한나 주식 시세 한 줄: 주식앱이 남긴 stockTicker(전일 종가·규칙·점수표) + 지금 루틴 체크로 실시간 계산 ──
+let STOCK_TICKER = null;
+function stockDayCalc(T, d, prevClose, coreRequired) {
+  const routines = load('routines', []);
+  let pts = 0, coreHit = !(T.core || []).length;
+  Object.entries(T.items || {}).forEach(([rid, p]) => {
+    const r = routines.find(x => String(x.id) === rid);
+    if (r && (r.doneDates || []).includes(d)) { pts += +p; if ((T.core || []).includes(rid)) coreHit = true; }
+  });
+  const ratio = pts / (T.target || 1);
+  let base = Math.min(T.cap, -T.down + ratio * (T.up + T.down));
+  if (coreRequired && !coreHit) base = Math.min(0, base);
+  return { pts, coreHit, close: prevClose * (1 + base / 100), base };
+}
+function renderStockTicker() {
+  const el = document.getElementById('stockTicker');
+  if (!el) return;
+  const T = STOCK_TICKER;
+  if (!T || !T.date || !T.prevClose) { el.style.display = 'none'; return; }
+  const today = fmtDate(new Date());           // 주식앱 장은 자정 기준
+  let d = T.date, prev = T.prevClose, coreReq = T.coreRequired, bonus = T.bonus || 1;
+  if (d < today && !T.off) {                   // 주식앱을 아직 안 열었으면 어제 장을 마감시켜 하루 굴린다
+    const y = stockDayCalc(T, d, prev, coreReq);
+    if (prevDateOf(today) === d) { prev = y.close * bonus; coreReq = !y.coreHit; bonus = 1; d = today; }
+  }
+  if (d !== today) { el.style.display = 'block'; el.style.color = '#999'; el.textContent = '📈 홍한나 · 주식앱을 한 번 열면 오늘 시세가 떠'; return; }
+  const c = stockDayCalc(T, d, prev, coreReq);
+  const price = c.close * bonus, pct = (price / prev - 1) * 100;
+  const up = pct > 0.0001, dn = pct < -0.0001;
+  el.style.display = 'block';
+  el.style.color = up ? '#e5383b' : dn ? '#1e6fd9' : '#666';
+  el.textContent = `📈 홍한나 ${Math.round(price).toLocaleString('ko-KR')}원 ${up ? '▲' : dn ? '▼' : '보합 '}${Math.abs(pct).toFixed(2)}% · ${c.pts}/${T.target}점${coreReq && !c.coreHit ? ' · ⭐ 오늘 필수' : ''}`;
+}
 function renderAll() {
   renderDateLabel();
+  renderStockTicker();
   renderLeft();
   renderTimetable();
   renderCeo();
@@ -1661,6 +1733,8 @@ function startFbSync() {
     // 실시간 변경 감지 시작
     fbRef.on('child_changed', onFbRemoteChange);
     fbRef.on('child_added', onFbRemoteChange);
+    // 주식앱 시세 스냅샷 (읽기만, localStorage에 안 넣음)
+    fbRef.child('stockTicker').on('value', s => { const o = s.val(); try { STOCK_TICKER = o && typeof o.v === 'string' ? JSON.parse(o.v) : null; } catch (e) { STOCK_TICKER = null; } renderStockTicker(); });
   }).catch(e => { console.warn('동기화 다운로드 실패:', e); setSyncStatus('offline'); onSyncReady(); });
   firebase.database().ref('.info/connected').on('value', s => {
     if (fbUser) setSyncStatus(s.val() === true ? 'synced' : 'offline');

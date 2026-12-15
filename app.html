@@ -11529,7 +11529,7 @@ function loadDailyRecord() {
   const daySlp = sleepLog[t] || {};
   const bedEl = document.getElementById('drSleepBed');
   const wakeEl = document.getElementById('drSleepWake');
-  if (bedEl) bedEl.value = daySlp.bed || '';
+  if (bedEl) bedEl.value = (sleepLog[dateOffset(t, -1)] || {}).bed || '';   // 전날 취침 = 어젯밤 기록 (건강탭과 같은 규칙)
   if (wakeEl) wakeEl.value = daySlp.wake || '';
   const phoneLog = load('phoneUsage', {});
   const phoneEl = document.getElementById('drPhone');
@@ -11705,7 +11705,9 @@ function saveDailyRecord(silent) {
   const bed = document.getElementById('drSleepBed')?.value;
   const wake = document.getElementById('drSleepWake')?.value;
   if (bed || wake) {
-    const sleepLog = load('sleepLog', {}); sleepLog[t] = { ...(sleepLog[t]||{}), bed: bed||'', wake: wake||'' }; save('sleepLog', sleepLog);
+    const sleepLog = load('sleepLog', {}), y = dateOffset(t, -1);
+    sleepLog[y] = { ...(sleepLog[y]||{}), bed: bed||'' };      // 전날 취침은 어젯밤 날짜에 저장 (건강탭·수면통계와 같은 규칙)
+    sleepLog[t] = { ...(sleepLog[t]||{}), wake: wake||'' }; save('sleepLog', sleepLog);
     saved.push('수면');
   }
   const phoneVal = document.getElementById('drPhone')?.value.trim();
