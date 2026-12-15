@@ -401,7 +401,7 @@
       <div class="tt-head"><div>시간</div><div class="th-plan">PLAN (계획)</div><div class="th-do">DO (실제 한 일)</div></div>
       <div id="timetable"><div style="text-align:center;padding:40px 0;color:#9096ab;font-size:13px">☁️ 최신 기록을 불러오는 중...</div></div>
       <div id="daySummary" style="border-top:2px solid #e8eaf2;padding:10px 14px;font-size:13px;font-weight:700;color:#444"></div>
-      <div id="plannerVer" style="text-align:right;font-size:10px;color:#b8bcc8;padding:0 14px 6px">버전 12/15-b · 이 글자가 안 보이면 새로고침</div>
+      <div id="plannerVer" style="text-align:right;font-size:10px;color:#b8bcc8;padding:0 14px 6px">버전 12/15-c · 이 글자가 안 보이면 새로고침</div>
     </div>
   </div>
 
@@ -1757,6 +1757,7 @@ function inlineAdd(btn, hour, col) {
       day[arrName][hour].push(newChip);
       saveDay(day);
       renderTimetable();
+      if (col === 'do') askDuration(hour, day[arrName][hour].length - 1);   // DO에 직접 쓴 것도 몇 분 했는지
     } else if (e.key === 'Escape') inp.remove();
   };
   inp.onblur = () => inp.remove();
@@ -1776,6 +1777,9 @@ function dragOver(e) { e.preventDefault(); e.currentTarget.classList.add('drag-o
 function dragLeave(e) { e.currentTarget.classList.remove('drag-over'); }
 
 // col: 놓는 곳이 PLAN인지 DO인지 ('plan'|'do')
+// 화면 그리기 중 오류가 나도 다음 단계(시간 묻기 등)는 계속되게 + 오류를 화면에 보여 줌
+function safeRender() { try { renderAll(); } catch (err) { console.error(err); showToast('⚠️ 화면 오류: ' + (err && err.message || err)); } }
+window.addEventListener('error', e => { try { showToast('⚠️ 오류: ' + e.message + (e.lineno ? ` (${e.lineno}줄)` : '')); } catch (x) {} });
 function dropOnSlot(e, col, hour) {
   e.preventDefault();
   e.currentTarget.classList.remove('drag-over');
@@ -1833,7 +1837,7 @@ function dropOnSlot(e, col, hour) {
   if (!day[arrName][hour]) day[arrName][hour] = [];
   day[arrName][hour].push(chip);
   saveDay(day);
-  renderAll();
+  safeRender();
   // 책 연결 루틴을 DO로 가져오면(DO 안에서 옮기기는 제외) 지금 읽은 쪽 묻기
   // 목록·PLAN에서 DO로 가져오면 "몇 분 했어?" → 길이 맞춤, 그다음 책 연결 루틴이면 쪽수
   if (col === 'do' && !(data.src === 'slot' && data.col === 'do')) {
