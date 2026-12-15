@@ -165,6 +165,7 @@
     border: 1px solid transparent; background: #f0f1f7; user-select: none; z-index: 2;
   }
   .chip .chip-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chip .chip-emoji { flex-shrink: 0; font-size: 13px; line-height: 1; margin-right: 1px; }
   .chip .chip-min { font-size: 10px; font-weight: 800; color: #4b5563; flex-shrink: 0; }
   .chip.done .chip-text { text-decoration: line-through; opacity: 0.6; }
   .do-cell .chip.done .chip-text { text-decoration: none; }
@@ -571,7 +572,7 @@ function renderLeft() {
             ondragstart="dragFromList(event,'r',${r.id})">
             <input type="checkbox" ${done ? 'checked' : ''} onchange="toggleRoutineDone(${r.id})" onclick="event.stopPropagation()">
             <span class="cat-dot" style="background:${cat.color}"></span>
-            <span class="pick-text">${escHtml(r.text)}</span>
+            <span class="pick-text">${routineEmoji(r)} ${escHtml(r.text)}</span>
             ${pinTag}
             ${daysTag}
             ${phs.length ? `<span class="placed-tag">계획${phs.map(p => timeLabel(p.hour, p.min)).join('·')}</span>` : ''}
@@ -843,11 +844,68 @@ function renderTimetable() {
   document.getElementById('dayMemo').value = day.memo || '';
 }
 
+// 루틴 이모지: 비서앱에서 고른 것, 없으면 이름으로 자동 (비서앱 getRoutineEmoji와 같은 규칙)
+function getRoutineEmoji(text) {
+  const t = String(text || '').toLowerCase();
+  const map = [
+    [['기상','일어나','아침에 일어','굿모닝'], '🌅'],
+    [['취침','잠자리','잠들','수면','자기 전'], '😴'],
+    [['샤워','씻','세수','목욕','반신욕'], '🚿'],
+    [['양치','치실','칫솔'], '🪥'],
+    [['피부','팩','선크림','스킨','로션','마사지'], '🧴'],
+    [['체중','몸무게','인바디'], '⚖️'],
+    [['단식','공복'], '⏳'],
+    [['물 ','물마','아침물','수분','음료','레몬 물','레몬물'], '💧'],
+    [['운동','헬스','gym','트레이닝','근력'], '🏋️'],
+    [['요가','필라테스'], '🧘'],
+    [['스트레칭','스트래칭','폼롤러'], '🤸'],
+    [['달리기','러닝','조깅'], '🏃'],
+    [['산책','걷기','걷','만보'], '🚶'],
+    [['필사'], '🖋️'],
+    [['합평'], '🗣️'],
+    [['습작','글쓰기','소설','글 쓰','원고','퇴고','등단','신춘'], '✍️'],
+    [['시 ','시집','시 읽'], '🪶'],
+    [['독서','책 읽','읽기','책읽','완독','자기계발서'], '📚'],
+    [['명상','마음챙김','호흡','심호흡'], '🧠'],
+    [['일기','저널','다이어리','회고','반성'], '📔'],
+    [['영어','스피킹','원서','단어'], '🔤'],
+    [['수업','학교','교재','채점','수행평가','학생','출근'], '🏫'],
+    [['공부','학습','스터디'], '📖'],
+    [['하리','딸','아이','육아','숙제','등원','하원','책 읽어'], '👧'],
+    [['청소','정리','치우','설거지'], '🧹'],
+    [['빨래','세탁'], '🧺'],
+    [['장보','마트'], '🛒'],
+    [['요리','도시락'], '🍳'],
+    [['식사','밥','점심','저녁','아침밥','식단'], '🍽️'],
+    [['비타민','영양제','약 먹','오메가','유산균'], '💊'],
+    [['스쿼트','푸쉬업','플랭크','복근'], '💪'],
+    [['투자','주식','부동산','경제','매매'], '📈'],
+    [['감사','긍정','기도'], '🙏'],
+    [['음악','피아노','기타','노래'], '🎵'],
+    [['커피','카페인'], '☕'],
+    [['잠','자기'], '😴'],
+    [['계획','플래너','스케줄','우선순위'], '📋'],
+    [['냉수','냉탕','냉족욕'], '🧊'],
+    [['스마트폰','핸드폰','노스크린','폰 없이','디지털'], '📵'],
+    [['친구','가족','연락','남편','부모님'], '💌'],
+    [['저축','가계부','지출','돈'], '💰'],
+    [['등산','하이킹'], '⛰️'],
+    [['자전거','사이클'], '🚴'],
+    [['수영'], '🏊'],
+  ];
+  for (const [keys, emoji] of map) {
+    if (keys.some(k => t.includes(k))) return emoji;
+  }
+  return '✅';
+}
+const routineEmoji = r => (r && r.emoji) || getRoutineEmoji(r && r.text);
+
 function renderChip(c, idx, hour, routines, todos, col, pos) {
-  let text = c.text, done = false, color = '#888', bg = '#f0f1f7', isPinned = false;
+  let text = c.text, done = false, color = '#888', bg = '#f0f1f7', isPinned = false, emoji = '';
   if (c.t === 'r') {
     const r = routines.find(x => x.id === c.id);
     if (r) { text = r.text; done = (r.doneDates || []).includes(viewDate); isPinned = !!r.startTime; }
+    emoji = routineEmoji(r || { text: c.text });
     const cat = catOf(c.cat);
     color = cat.color; bg = cat.light;
   } else if (c.t === 't') {
@@ -860,7 +918,7 @@ function renderChip(c, idx, hour, routines, todos, col, pos) {
   const minHtml = c.min ? `<span class="chip-min">:${String(c.min).padStart(2, '0')}</span>` : '';
   const memoHtml = c.memo ? `<span class="memo-mark">📝</span>` : '';
   // 마우스를 올리면 바로 메모가 뜨도록 (커스텀 툴팁 — 브라우저 기본 title은 뜨는 데 시간이 걸려서 대신 사용)
-  const hoverAttrs = c.memo ? ` onmouseenter="showChipTooltip(event,'${col}',${hour},${idx})" onmouseleave="hideChipTooltip()"` : '';
+  const hoverAttrs = c.memo ? ` onmouseenter="showChipTooltip(event,'${col}',${hour},${idx})" onmouseleave="hideChipTooltip()"` : ` title="${escHtml(text)}"`;
   // 실제 드롭한 분(min) 위치에 맞춰 왼쪽 좌표를 계산 (10분=1/6칸)
   const leftPct = ((c.min || 0) / 60) * 100;
   const topPx = 3 + pos * 24;
@@ -876,7 +934,7 @@ function renderChip(c, idx, hour, routines, todos, col, pos) {
     return `<span class="chip chip-block ${done ? 'done' : ''}" style="left:${leftPct.toFixed(3)}%;width:${widthPct.toFixed(3)}%;top:${topPx}px;background:${bg};border-color:${color}" draggable="true"${hoverAttrs}
       ${clickAttrs}>
       ${minHtml}${c.late ? '<span title="계획보다 늦어서 체크 안 됨">⏰</span>' : ''}
-      <span class="chip-text">${escHtml(text)}</span>
+      ${emoji ? `<span class="chip-emoji">${emoji}</span>` : ''}<span class="chip-text">${escHtml(text)}</span>
       ${memoHtml}
       ${removeBtn}
       ${resizeHandle}
@@ -892,7 +950,7 @@ function renderChip(c, idx, hour, routines, todos, col, pos) {
   return barHtml + `<span class="chip ${done ? 'done' : ''}" style="left:${leftPct.toFixed(3)}%;top:${topPx}px;background:${bg};border-color:${color}40" draggable="true"${hoverAttrs}
     ${clickAttrs}>
     ${pinHtml}${minHtml}
-    <span class="chip-text">${escHtml(text)}</span>
+    ${emoji ? `<span class="chip-emoji">${emoji}</span>` : ''}<span class="chip-text">${escHtml(text)}</span>
     ${memoHtml}
     ${removeBtn}
   </span>`;
@@ -1258,7 +1316,7 @@ function applySleepRule(chip, hour, day) {
   chip.late = !!(plan && dayOrder(t) > dayOrder(plan));
   if (chip.late) unmarkChipDone(chip); else markChipDone(chip);
   const sl = load('sleepLog', {});
-  sl[viewDate] = { ...(sl[viewDate] || {}), [kind]: t };
+  sl[viewDate] = { ...(sl[viewDate] || {}), [kind]: t, [kind + 'Late']: chip.late };   // wakeLate/bedLate: 주식앱 '연속 늦잠' 뉴스용
   save('sleepLog', sl);
   const what = kind === 'wake' ? `🌅 기상 ${t} → 오늘기록에 입력` : `🌙 취침 ${t} → 내일 오늘기록 '전날 취침'에 입력`;
   showToast(chip.late ? `⏰ 계획(${plan})보다 늦어서 체크 안 됨 · ${what}` : `✅ ${what}`);
@@ -1271,7 +1329,7 @@ function removeChip(col, hour, idx) {
   if (chip && col === 'do') {
     unmarkChipDone(chip);
     const kind = sleepKind(chip), sl = load('sleepLog', {});
-    if (kind && sl[viewDate] && sl[viewDate][kind] === hhmm(hour, chip.min)) { sl[viewDate] = { ...sl[viewDate], [kind]: '' }; save('sleepLog', sl); }
+    if (kind && sl[viewDate] && sl[viewDate][kind] === hhmm(hour, chip.min)) { const e = { ...sl[viewDate], [kind]: '' }; delete e[kind + 'Late']; sl[viewDate] = e; save('sleepLog', sl); }
   }
   (arr[hour] || []).splice(idx, 1);
   saveDay(day);
