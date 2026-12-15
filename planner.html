@@ -141,13 +141,11 @@
   .plan-cell, .do-cell {
     border-right: 1px solid #f0f1f7; position: relative; min-width: 0; min-height: 34px;
   }
-  /* 10분 단위 연한 회색 구분선 */
+  /* 5분 단위 구분선 (10분 선은 조금 진하게, 5분 선은 아주 연하게) */
   .plan-cell, .do-cell {
-    background-image:
-      linear-gradient(#e7e9f1,#e7e9f1), linear-gradient(#e7e9f1,#e7e9f1), linear-gradient(#e7e9f1,#e7e9f1),
-      linear-gradient(#e7e9f1,#e7e9f1), linear-gradient(#e7e9f1,#e7e9f1);
+    background-image: linear-gradient(#f3f4f8,#f3f4f8), linear-gradient(#e7e9f1,#e7e9f1), linear-gradient(#f3f4f8,#f3f4f8), linear-gradient(#e7e9f1,#e7e9f1), linear-gradient(#f3f4f8,#f3f4f8), linear-gradient(#e7e9f1,#e7e9f1), linear-gradient(#f3f4f8,#f3f4f8), linear-gradient(#e7e9f1,#e7e9f1), linear-gradient(#f3f4f8,#f3f4f8), linear-gradient(#e7e9f1,#e7e9f1), linear-gradient(#f3f4f8,#f3f4f8);
     background-size: 1px 100%; background-repeat: no-repeat;
-    background-position: 16.667% 0, 33.333% 0, 50% 0, 66.667% 0, 83.333% 0;
+    background-position: 8.333% 0, 16.667% 0, 25.000% 0, 33.333% 0, 41.667% 0, 50.000% 0, 58.333% 0, 66.667% 0, 75.000% 0, 83.333% 0, 91.667% 0;
   }
   .tick {
     position: absolute; top: 0; transform: translateX(-50%);
@@ -156,9 +154,7 @@
   /* PLAN(회색) ↔ DO(빨간색) 구분 */
   .do-cell {
     border-left: 2px solid #555;
-    background-image:
-      linear-gradient(#f3dcdc,#f3dcdc), linear-gradient(#f3dcdc,#f3dcdc), linear-gradient(#f3dcdc,#f3dcdc),
-      linear-gradient(#f3dcdc,#f3dcdc), linear-gradient(#f3dcdc,#f3dcdc);
+    background-image: linear-gradient(#faeeee,#faeeee), linear-gradient(#f3dcdc,#f3dcdc), linear-gradient(#faeeee,#faeeee), linear-gradient(#f3dcdc,#f3dcdc), linear-gradient(#faeeee,#faeeee), linear-gradient(#f3dcdc,#f3dcdc), linear-gradient(#faeeee,#faeeee), linear-gradient(#f3dcdc,#f3dcdc), linear-gradient(#faeeee,#faeeee), linear-gradient(#f3dcdc,#f3dcdc), linear-gradient(#faeeee,#faeeee);
   }
   .do-cell .tick { color: #c1656a; }
   .th-plan { color: #444; }
@@ -772,12 +768,12 @@ function timeLabel(h, min) {
   return `${period}${h12}:${String(min).padStart(2, '0')}`;
 }
 function hourShort(h) { return String(h).padStart(2, '0'); }
-// 드롭 위치(마우스 x좌표)를 10분 단위로 스냅
+// 드롭 위치(마우스 x좌표)를 5분 단위로 스냅
 function computeDropMinute(e) {
   try {
     const rect = e.currentTarget.getBoundingClientRect();
     const percent = Math.min(0.999, Math.max(0, (e.clientX - rect.left) / rect.width));
-    return Math.floor(percent * 6) * 10;
+    return Math.floor(percent * 12) * 5;
   } catch { return 0; }
 }
 
@@ -1019,6 +1015,53 @@ function openRoutinePickerForBook(bookId) {
   </div>`;
   document.body.appendChild(ov);
 }
+// ⏱️ DO에 놓은 칩의 실제 걸린 시간 묻기 (5분 단위) → 막대 길이·비서앱 소요시간 통계에 반영
+function askDuration(hour, idx, after) {
+  const c = (getDay().doSlots[hour] || [])[idx];
+  if (!c) { if (after) after(); return; }
+  const r = c.t === 'r' ? load('routines', []).find(x => x.id === c.id) : null;
+  const name = r ? `${routineEmoji(r)} ${r.text}` : c.t === 't' ? ((load('todos', []).find(x => x.id === c.id) || {}).text || c.text) : c.text;
+  const def = c.durationMin || (r && r.durationMin) || 30;
+  const old = document.getElementById('durOverlay'); if (old) old.remove();
+  const ov = document.createElement('div');
+  ov.id = 'durOverlay';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:94;display:flex;align-items:center;justify-content:center;padding:20px';
+  const close = () => { ov.remove(); if (after) after(); };
+  ov.onclick = e => { if (e.target === ov) close(); };
+  const quick = [5, 10, 15, 20, 30, 40, 50, 60, 90];
+  ov.innerHTML = `<div style="background:#fff;border-radius:16px;padding:18px;width:100%;max-width:330px">
+    <div style="font-weight:800;margin-bottom:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">⏱️ ${escHtml(name || '')}</div>
+    <div style="font-size:12px;color:#6b7280;margin-bottom:10px">${timeLabel(hour, c.min || 0)}부터 몇 분 했어? (5분 단위)</div>
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
+      <button id="durMinus" style="width:40px;height:44px;border:1.5px solid #e2e4ec;background:#fff;border-radius:10px;font-size:20px;cursor:pointer">−</button>
+      <input id="durInput" type="number" inputmode="numeric" min="5" step="5" value="${def}"
+        style="flex:1;min-width:0;padding:9px;border:1.5px solid #e2e4ec;border-radius:10px;font-size:22px;font-weight:800;text-align:center;font-family:inherit">
+      <button id="durPlus" style="width:40px;height:44px;border:1.5px solid #e2e4ec;background:#fff;border-radius:10px;font-size:20px;cursor:pointer">＋</button>
+      <span style="font-size:13px;color:#6b7280">분</span>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px">${quick.map(m => `<button data-m="${m}" style="flex:1 0 17%;border:1px solid #e2e4ec;background:#f8f9fc;border-radius:8px;padding:6px 0;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit">${m}</button>`).join('')}</div>
+    <div style="display:flex;gap:6px">
+      <button id="durSkip" style="flex:1;border:1.5px solid #e2e4ec;background:#fff;border-radius:10px;padding:10px;font-weight:700;cursor:pointer;font-family:inherit">그대로</button>
+      <button id="durSave" style="flex:2;border:none;background:#e05252;color:#fff;border-radius:10px;padding:10px;font-weight:800;cursor:pointer;font-family:inherit">적용</button>
+    </div>
+  </div>`;
+  document.body.appendChild(ov);
+  const inp = document.getElementById('durInput');
+  const snap = v => Math.max(5, Math.round((+v || 0) / 5) * 5);
+  const apply = v => {
+    const m = snap(v), d = getDay(), cc = (d.doSlots[hour] || [])[idx];
+    if (cc) { cc.durationMin = m; if (cc.t === 'r') logRoutineDuration(cc, hour); saveDay(d); }
+    showToast(`⏱️ ${m}분으로 맞췄어`);
+    renderTimetable(); close();
+  };
+  document.getElementById('durMinus').onclick = () => { inp.value = Math.max(5, snap(inp.value) - 5); };
+  document.getElementById('durPlus').onclick = () => { inp.value = snap(inp.value) + 5; };
+  ov.querySelectorAll('[data-m]').forEach(b => b.onclick = () => apply(b.dataset.m));
+  document.getElementById('durSkip').onclick = close;
+  document.getElementById('durSave').onclick = () => apply(inp.value);
+  inp.onkeydown = e => { if (e.key === 'Enter') apply(inp.value); };
+  setTimeout(() => { inp.focus(); inp.select(); }, 50);
+}
 // DO에 놓은 독서 루틴 → "지금 몇 쪽까지?" 창. 넣으면 비서앱 독서탭 쪽수(current)도 같이 바뀜
 function askBookPage(routineId) {
   const r = load('routines', []).find(x => x.id === routineId);
@@ -1215,7 +1258,7 @@ function renderChip(c, idx, hour, routines, todos, col, pos) {
   const memoHtml = c.memo ? `<span class="memo-mark">📝</span>` : '';
   // 마우스를 올리면 바로 메모가 뜨도록 (커스텀 툴팁 — 브라우저 기본 title은 뜨는 데 시간이 걸려서 대신 사용)
   const hoverAttrs = c.memo ? ` onmouseenter="showChipTooltip(event,'${col}',${hour},${idx})" onmouseleave="hideChipTooltip()"` : ` title="${escHtml(text)}"`;
-  // 실제 드롭한 분(min) 위치에 맞춰 왼쪽 좌표를 계산 (10분=1/6칸)
+  // 실제 드롭한 분(min) 위치에 맞춰 왼쪽 좌표를 계산 (5분=1/12칸)
   const leftPct = ((c.min || 0) / 60) * 100;
   const topPx = 3 + pos * 24;
   const clickAttrs = `onclick="openChipMenu(event,'${col}',${hour},${idx})" ondragstart="dragFromSlot(event,'${col}',${hour},${idx})"`;
@@ -1735,7 +1778,12 @@ function dropOnSlot(e, col, hour) {
   saveDay(day);
   renderAll();
   // 책 연결 루틴을 DO로 가져오면(DO 안에서 옮기기는 제외) 지금 읽은 쪽 묻기
-  if (col === 'do' && chip.t === 'r' && !(data.src === 'slot' && data.col === 'do')) askBookPage(chip.id);
+  // 목록·PLAN에서 DO로 가져오면 "몇 분 했어?" → 길이 맞춤, 그다음 책 연결 루틴이면 쪽수
+  if (col === 'do' && !(data.src === 'slot' && data.col === 'do')) {
+    const idx = day[arrName][hour].length - 1;
+    const after = () => { if (chip.t === 'r') askBookPage(chip.id); };
+    if (sleepKind(chip)) after(); else askDuration(hour, idx, after);
+  }
 }
 
 // ============================================================
