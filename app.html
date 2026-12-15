@@ -2515,6 +2515,7 @@ function addTodo() {
 function toggleTodo(id) {
   const todos = getTodos().map(t => t.id === id ? {...t, done: !t.done} : t);
   saveTodos(todos);
+  syncCeoDone(today()); syncCeoDone(dateOffset(today(), -1));   // CEO에 넣은 할일이면 CEO 체크도 (플래너는 새벽 3시까지 전날이라 어제 것도)
   renderTodos();
 }
 
@@ -2724,6 +2725,7 @@ function toggleRoutine(id) {
     return { ...r, doneDates: [...doneDates, td], doneTimes };
   });
   saveRoutines(routines);
+  syncCeoDone(td);   // CEO에 넣은 루틴이면 CEO 체크도
   // 책이 연결된 루틴이면 그 책의 '읽은 날'도 같이 (하루 플래너 📚 지금 읽는 책)
   const rr = routines.find(r => r.id === id);
   if (rr && rr.bookId) {
@@ -10862,8 +10864,28 @@ function saveCeoDay(date, data) {
   const all = load('ceoDaily', {}); all[date] = data; save('ceoDaily', all);
 }
 
+// CEO 항목 ↔ 루틴·할일 연결 (이름으로 맞춤): 그 루틴(그날)이나 할일을 끝내면 CEO 체크도 자동으로 켬
+// 플래너에서 끌어 넣은 형식 "🏋️ 근력 25분", "✍️ 소설 읽기 『모래의 여자』"과 그냥 루틴·할일 이름 모두 인식
+function ceoItemCore(s) { return String(s || '').trim().replace(/\s*『[^』]*』$/, '').replace(/^[^\s0-9A-Za-z가-힣\[\(]+\s+/, '').trim(); }
+function ceoItemDone(item, date) {
+  const core = ceoItemCore(item), raw = String(item || '').trim();
+  if (load('routines', []).some(r => (r.text === core || r.text === raw) && (r.doneDates || []).includes(date))) return true;
+  return load('todos', []).some(t => t.done && (t.text === core || t.text === raw));
+}
+function syncCeoDone(date) {
+  const all = load('ceoDaily', {}), d = all[date];
+  if (!d) return false;
+  let ch = false;
+  ['C', 'E', 'O'].forEach(k => (d[k] || []).forEach((it, i) => {
+    const dn = d[k + '_done'] = d[k + '_done'] || [];
+    if (!dn[i] && ceoItemDone(it, date)) { dn[i] = true; ch = true; }
+  }));
+  if (ch) { all[date] = d; save('ceoDaily', all); }
+  return ch;
+}
 function renderCeo(date) {
   date = date || today();
+  syncCeoDone(date);
   const d = getCeoDay(date);
   renderCeoGroup('C', d.C||[], d.C_done||[], date);
   renderCeoGroup('E', d.E||[], d.E_done||[], date);

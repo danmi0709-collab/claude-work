@@ -1740,7 +1740,27 @@ function saveCeoDay(d) {
   all[viewDate] = d;
   save('ceoDaily', all);
 }
+// CEO 항목 ↔ 루틴·할일 연결 (이름으로 맞춤): 그 루틴(그날)이나 할일을 끝내면 CEO 체크도 자동으로 켬
+// 플래너에서 끌어 넣은 형식 "🏋️ 근력 25분", "✍️ 소설 읽기 『모래의 여자』"과 그냥 루틴·할일 이름 모두 인식
+function ceoItemCore(s) { return String(s || '').trim().replace(/\s*『[^』]*』$/, '').replace(/^[^\s0-9A-Za-z가-힣\[\(]+\s+/, '').trim(); }
+function ceoItemDone(item, date) {
+  const core = ceoItemCore(item), raw = String(item || '').trim();
+  if (load('routines', []).some(r => (r.text === core || r.text === raw) && (r.doneDates || []).includes(date))) return true;
+  return load('todos', []).some(t => t.done && (t.text === core || t.text === raw));
+}
+function syncCeoDone(date) {
+  const all = load('ceoDaily', {}), d = all[date];
+  if (!d) return false;
+  let ch = false;
+  ['C', 'E', 'O'].forEach(k => (d[k] || []).forEach((it, i) => {
+    const dn = d[k + '_done'] = d[k + '_done'] || [];
+    if (!dn[i] && ceoItemDone(it, date)) { dn[i] = true; ch = true; }
+  }));
+  if (ch) { all[date] = d; save('ceoDaily', all); }
+  return ch;
+}
 function renderCeo() {
+  syncCeoDone(viewDate);
   const d = getCeoDay();
   document.getElementById('ceoArea').innerHTML = CEO_DEFS.map(g => {
     const items = d[g.k] || [], done = d[g.k + '_done'] || [];
