@@ -437,8 +437,8 @@
         <button data-e="mid" onclick="pickEnergy('mid')">⚡ 보통</button>
         <button data-e="low" onclick="pickEnergy('low')">😴 낮음</button>
       </div>
-      <div class="rec-lbl">🙏 오늘 감사한 일</div>
-      <textarea lang="ko" id="recGratitude" class="rec-input" rows="2" style="resize:none;margin-bottom:9px" placeholder="오늘 감사한 일을 적어요..." oninput="scheduleRecordAutoSave()"></textarea>
+      <div class="rec-lbl">🙌 해냈습니다! 감사합니다!</div>
+      <textarea lang="ko" id="recGratitude" class="rec-input" rows="3" style="resize:none;margin-bottom:9px" placeholder="예) 원고 2쪽 해냈습니다! 하리와 산책할 수 있어서 감사합니다!" oninput="scheduleRecordAutoSave()"></textarea>
       <div class="rec-lbl">🌱 오늘의 배움</div>
       <textarea lang="ko" id="recGood" class="rec-input" rows="2" placeholder="💡 오늘 배운 것" style="margin-bottom:5px;resize:vertical" oninput="scheduleRecordAutoSave()"></textarea>
       <textarea lang="ko" id="recRegret" class="rec-input" rows="2" placeholder="🔄 생각이 바뀐 게 있다면 (없으면 비워도 돼요)" style="margin-bottom:5px;resize:vertical" oninput="scheduleRecordAutoSave()"></textarea>
@@ -1887,7 +1887,7 @@ function saveRecord(silent) {
     if (ex !== -1) list[ex].text = grat;
     else list.unshift({ id: Date.now(), date: t, text: grat, photos: [], emotion: '' });
     save('gratitude', list);
-    saved.push('감사일기');
+    saved.push('해냈습니다·감사');
   }
   const good = document.getElementById('recGood').value.trim();
   const regret = document.getElementById('recRegret').value.trim();
