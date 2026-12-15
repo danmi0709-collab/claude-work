@@ -914,7 +914,7 @@ function renderBookCard() {
   el.innerHTML = rows.map(({ b, gap, rs, sleep, read }) => `
     <div class="book-row ${sleep ? 'sleep' : ''}">
       <div class="bt">${sleep ? '😴 ' : read ? '✅ ' : '📖 '}${escHtml(b.title)}</div>
-      <div class="bm">${rs.length ? rs.map(r => routineEmoji(r) + ' ' + escHtml(r.text)).join(' · ') : '<span style="color:#c0392b">연결된 루틴 없음</span>'}
+      <div class="bm">${rs.length ? rs.map(r => routineEmoji(r) + ' ' + escHtml(r.text)).join(' · ') : `<span style="color:#c0392b;text-decoration:underline;cursor:pointer" onclick="openRoutinePickerForBook(${b.id})">연결된 루틴 없음 · 눌러서 연결</span>`}
         · ${read ? '오늘 읽음' : gap === 0 ? '오늘 추가' : `${gap}일째 안 읽음`}${b.total ? ` · ${b.current || 0}/${b.total}쪽` : ''}</div>
       ${sleep ? `<div class="bb">
         <button onclick="bookKeep(${b.id})">계속 읽기</button>
@@ -938,6 +938,21 @@ function openBookPicker(routineId) {
     ${books.length ? books.map(b => `<button class="book-pick ${cur && cur.id === b.id ? 'on' : ''}" onclick="linkRoutineBook(${r.id},${b.id})">${escHtml(b.title)}${b.total ? ` <span style="color:#9aa0ad;font-size:11px">${b.current || 0}/${b.total}쪽</span>` : ''}</button>`).join('')
       : '<div class="empty-note">읽는 중인 책이 없어. 비서앱 독서탭에서 먼저 추가해 줘</div>'}
     <button class="book-pick" style="color:#9aa0ad" onclick="linkRoutineBook(${r.id},null)">연결 안 함</button>
+  </div>`;
+  document.body.appendChild(ov);
+}
+// 책 카드에서 '연결된 루틴 없음'을 누르면: 이 책을 읽을 루틴 고르기 (독서 루틴 먼저)
+function openRoutinePickerForBook(bookId) {
+  const b = load('books', []).find(x => x.id === bookId); if (!b) return;
+  const rs = load('routines', []).filter(r => !r.paused).sort((x, y) => isReadingRoutine(y) - isReadingRoutine(x));
+  const ov = document.createElement('div');
+  ov.id = 'bookPickerOverlay';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:90;display:flex;align-items:center;justify-content:center;padding:20px';
+  ov.onclick = e => { if (e.target === ov) ov.remove(); };
+  ov.innerHTML = `<div style="background:#fff;border-radius:16px;padding:18px;width:100%;max-width:360px;max-height:80vh;overflow:auto">
+    <div style="font-weight:800;margin-bottom:4px">📖 ${escHtml(b.title)}</div>
+    <div style="font-size:12px;color:#6b7280;margin-bottom:12px">이 책은 어느 루틴에서 읽어? (그 루틴에 원래 있던 책은 바뀌어)</div>
+    ${rs.map(r => { const cur = linkedBook(r); return `<button class="book-pick" onclick="linkRoutineBook(${r.id},${b.id})">${routineEmoji(r)} ${escHtml(r.text)}${cur ? ` <span style="color:#9aa0ad;font-size:11px">지금: ${escHtml(cur.title)}</span>` : ''}</button>`; }).join('')}
   </div>`;
   document.body.appendChild(ov);
 }
