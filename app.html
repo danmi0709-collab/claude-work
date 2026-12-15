@@ -1175,6 +1175,10 @@
             <div style="font-size:12px;color:#888;margin-bottom:6px">⏱️ 길이(분)</div>
             <input type="number" id="routineAddDuration" min="5" max="600" step="5" placeholder="예: 40" style="width:100%;padding:9px 10px;border:1.5px solid #e5e5e5;border-radius:10px;font-size:14px;font-family:inherit;outline:none;box-sizing:border-box">
           </div>
+          <div style="width:86px">
+            <div style="font-size:12px;color:#888;margin-bottom:6px">📈 주식 점수</div>
+            <select id="routineAddPts" style="width:100%;padding:9px 6px;border:1.5px solid #e5e5e5;border-radius:10px;font-size:14px;font-family:inherit;outline:none;box-sizing:border-box;background:white"><option value="">없음</option><option value="1">1점</option><option value="2">2점</option><option value="3">3점</option><option value="4">4점</option><option value="5">5점</option></select>
+          </div>
         </div>
         <button class="btn btn-primary" onclick="addRoutine()" style="width:100%">루틴 추가</button>
       </div>
@@ -2179,6 +2183,8 @@
     </div>
     <label style="font-size:12px;font-weight:600;color:#555;display:block;margin-bottom:6px">⏱️ 기본 길이(분) <span style="font-weight:400;color:#aaa">(선택 — 예: 수업 40분)</span></label>
     <input id="routineEditDuration" type="number" min="5" max="600" step="5" placeholder="예: 40" style="width:100%;padding:9px 12px;border:1.5px solid #e5e5e5;border-radius:10px;font-size:14px;font-family:inherit;outline:none;margin-bottom:14px;box-sizing:border-box">
+    <label style="font-size:12px;font-weight:600;color:#555;display:block;margin-bottom:6px">📈 주식 점수 <span style="font-weight:400;color:#aaa">(홍한나 주식앱에서 이 루틴을 완료하면 받는 점수)</span></label>
+    <div style="margin-bottom:14px"><select id="routineEditPts" style="width:100%;padding:9px 6px;border:1.5px solid #e5e5e5;border-radius:10px;font-size:14px;font-family:inherit;outline:none;box-sizing:border-box;background:white"><option value="">없음</option><option value="1">1점</option><option value="2">2점</option><option value="3">3점</option><option value="4">4점</option><option value="5">5점</option></select></div>
     <label style="font-size:12px;font-weight:600;color:#555;display:block;margin-bottom:8px">반복 요일</label>
     <div id="routineEditDayBtns" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px"></div>
     <div style="display:flex;gap:8px">
@@ -2687,6 +2693,8 @@ function addRoutine() {
   const routine = { id: Date.now(), text, days: [...selectedWeekdays], doneDates: [], category: selectedCat };
   if (startTime) { routine.startTime = startTime; routine.pinnedSince = today(); } // 오늘부터 그 요일·시각에 자동 고정
   if (durationMin) routine.durationMin = durationMin;
+  const ptsVal = parseInt(document.getElementById('routineAddPts')?.value, 10);
+  if (ptsVal >= 1 && ptsVal <= 5) routine.pts = ptsVal;   // 홍한나 주식앱 점수
   routines.push(routine);
   saveRoutines(routines);
   document.getElementById('routineInput').value = '';
@@ -2694,6 +2702,8 @@ function addRoutine() {
   const durInput = document.getElementById('routineAddDuration');
   if (timeInput) timeInput.value = '';
   if (durInput) durInput.value = '';
+  const ptsInput = document.getElementById('routineAddPts');
+  if (ptsInput) ptsInput.value = '';
   renderRoutines();
 }
 
@@ -2719,6 +2729,19 @@ function toggleRoutine(id) {
 function deleteRoutine(id) {
   saveRoutines(getRoutines().filter(r => r.id !== id));
   renderRoutines();
+}
+
+// 홍한나 주식앱 점수: 목록에서 누를 때마다 없음 → 1 → 2 → 3 → 4 → 5 → 없음
+function cycleRoutinePts(id) {
+  let shown = '';
+  saveRoutines(getRoutines().map(r => {
+    if (r.id !== id) return r;
+    const next = ((r.pts || 0) + 1) % 6;
+    if (next) { shown = next + '점'; return { ...r, pts: next }; }
+    const { pts, ...rest } = r; shown = '점수 없음'; return rest;
+  }));
+  renderRoutines();
+  showToast('📈 ' + shown);
 }
 
 function toggleRoutinePause(id) {
@@ -2781,6 +2804,7 @@ function startEditRoutine(id) {
   document.getElementById('routineEditText').value = r.text || '';
   document.getElementById('routineEditTime').value = r.startTime || '';
   document.getElementById('routineEditDuration').value = r.durationMin || '';
+  document.getElementById('routineEditPts').value = r.pts || '';
   renderRoutineEditDayBtns();
   const overlay = document.getElementById('routineEditOverlay');
   overlay.style.display = 'flex';
@@ -2817,8 +2841,10 @@ function saveRoutineEditModal() {
   const startTime = document.getElementById('routineEditTime').value || null;
   const durationVal = parseInt(document.getElementById('routineEditDuration').value, 10);
   const durationMin = (!isNaN(durationVal) && durationVal > 0) ? durationVal : null;
+  const ptsVal = parseInt(document.getElementById('routineEditPts').value, 10);
   saveRoutines(getRoutines().map(r => {
     if (r.id !== id) return r;
+    if (ptsVal >= 1 && ptsVal <= 5) r = { ...r, pts: ptsVal }; else { const { pts, ...rest } = r; r = rest; }
     let pinnedSince = r.pinnedSince;
     if (startTime && !r.startTime) pinnedSince = today(); // 새로 고정하면 오늘부터만 적용 (과거 날짜는 안 건드림)
     if (!startTime) pinnedSince = null; // 고정 해제
@@ -3626,7 +3652,7 @@ function renderRoutines() {
                       style="width:18px;height:18px;accent-color:${c.color};flex-shrink:0;cursor:pointer" ${(!isToday||isPaused)?'disabled':''}>`
                 }
                 <span style="font-size:20px;flex-shrink:0;cursor:pointer;padding:2px 4px;border-radius:6px" onclick="${isPaused?'':` openRoutineEmojiPicker(${r.id})`}" title="이모지 변경">${r.emoji||getRoutineEmoji(r.text)}</span>
-                <span class="cat-routine-text ${isDone?'done':''}" id="rt-text-${r.id}">${escHtml(r.text)}${isPaused ? ' <span style="font-size:10px;color:#aaa">쉬는 중</span>' : ''}</span>
+                <span style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:3px"><span style="flex:none" class="cat-routine-text ${isDone?'done':''}" id="rt-text-${r.id}">${escHtml(r.text)}${isPaused ? ' <span style="font-size:10px;color:#aaa">쉬는 중</span>' : ''}</span><button onclick="cycleRoutinePts(${r.id})" title="주식 점수 (누를 때마다 바뀜)" style="flex-shrink:0;border:1.5px ${r.pts ? 'solid #f04452' : 'dashed #ccc'};background:${r.pts ? '#fdecee' : 'white'};color:${r.pts ? '#f04452' : '#aaa'};border-radius:10px;font-size:10px;font-weight:700;padding:1px 6px;line-height:1.5;cursor:pointer;font-family:inherit;white-space:nowrap">${r.pts ? r.pts + '점' : '점수'}</button></span>
                 <span class="routine-badge" style="background:${c.light};color:${c.color}">${badge}</span>
                 ${isSkipped && isToday
                   ? `<button onclick="cancelPassRoutine(${r.id})" title="패스 취소" style="background:none;border:1px solid #ccc;border-radius:8px;cursor:pointer;font-size:11px;color:#aaa;padding:2px 7px;flex-shrink:0">↩취소</button>`
