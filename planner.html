@@ -57,11 +57,21 @@
   .pick-item.done-item .pick-text { text-decoration: line-through; color: #8a8f9c; }
   .pick-item .cat-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
   .pick-item input[type=checkbox] { width: 15px; height: 15px; cursor: pointer; flex-shrink: 0; }
-  .pick-text { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pick-text { flex: 1; min-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .placed-tag { font-size: 10px; color: #667eea; font-weight: 700; flex-shrink: 0; }
   .placed-tag-do { font-size: 10px; color: #c0392b; font-weight: 700; flex-shrink: 0; }
   .overdue-tag { font-size: 10px; color: #ef4444; font-weight: 700; flex-shrink: 0; }
   .days-tag { font-size: 10px; color: #5b6472; font-weight: 700; flex-shrink: 0; }
+  .book-tag { font-size: 10px; font-weight: 700; color: #8a5a00; background: #fff3cd; border: 1px solid #f0d78c; border-radius: 8px; padding: 1px 6px; max-width: 110px; min-width: 44px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 3 auto; cursor: pointer; }
+  .book-tag.empty { color: #9aa0ad; background: #f4f5f8; border-color: #e2e4ec; }
+  .book-row { padding: 7px 8px; border-radius: 10px; background: #f8f9fc; margin-bottom: 6px; font-size: 12px; }
+  .book-row.sleep { background: #fff4f4; border: 1px solid #f5c2c2; }
+  .book-row .bt { font-weight: 800; color: #333; }
+  .book-row .bm { font-size: 11px; color: #6b7280; margin-top: 2px; }
+  .book-row .bb { display: flex; gap: 4px; margin-top: 5px; }
+  .book-row .bb button { flex: 1; border: 1px solid #e2e4ec; background: #fff; border-radius: 8px; padding: 4px 0; font-size: 11px; font-weight: 700; cursor: pointer; font-family: inherit; }
+  .book-pick { display: block; width: 100%; text-align: left; border: 1.5px solid #e2e4ec; background: #fff; border-radius: 10px; padding: 9px 12px; margin-bottom: 6px; font-size: 13px; cursor: pointer; font-family: inherit; }
+  .book-pick.on { border-color: #e0b100; background: #fff8e1; font-weight: 800; }
   .date-tag { font-size: 10px; color: #5b6472; font-weight: 700; flex-shrink: 0; }
   .pin-tag {
     font-size: 10px; color: #8a5a00; font-weight: 700; flex-shrink: 0;
@@ -365,6 +375,12 @@
         <button onclick="quickAddTodo()">＋</button>
       </div>
     </div>
+    <div class="card" id="bookCard">
+      <div class="card-title">📚 지금 읽는 책 <span class="cnt" id="bookCnt"></span>
+        <a class="app-link" href="app.html#tab-book" target="_blank" rel="noopener">📱 독서탭</a>
+      </div>
+      <div id="bookList"></div>
+    </div>
     <div class="card">
       <div class="card-title">🔄 오늘의 루틴 <span class="cnt" id="routineCnt"></span>
         <a class="app-link" href="app.html#tab-routine" target="_blank" rel="noopener">📱 비서앱</a>
@@ -573,6 +589,7 @@ function renderLeft() {
             <input type="checkbox" ${done ? 'checked' : ''} onchange="toggleRoutineDone(${r.id})" onclick="event.stopPropagation()">
             <span class="cat-dot" style="background:${cat.color}"></span>
             <span class="pick-text">${routineEmoji(r)} ${escHtml(r.text)}</span>
+            ${bookTagHtml(r)}
             ${pinTag}
             ${daysTag}
             ${phs.length ? `<span class="placed-tag">계획${phs.map(p => timeLabel(p.hour, p.min)).join('·')}</span>` : ''}
@@ -611,6 +628,8 @@ function toggleRoutineDone(id) {
     return { ...r, doneDates: [...dd] };
   });
   save('routines', routines);
+  const rr = routines.find(r => r.id === id);
+  if (rr) markBookRead(id, (rr.doneDates || []).includes(viewDate));
   renderAll();
 }
 function toggleTodoDone(id) {
@@ -844,6 +863,111 @@ function renderTimetable() {
   document.getElementById('dayMemo').value = day.memo || '';
 }
 
+// ============================================================
+// 📚 지금 읽는 책 — 비서앱 독서탭(books)과 연결
+//  · 루틴.bookId = 그 루틴에서 읽는 책,  책.readDates = 읽은 날(루틴 완료·페이지 기록 때 쌓임)
+//  · 7일 넘게 안 읽은 책은 😴로 띄워서 계속/보류/포기 중 하나로 정리
+// ============================================================
+const BOOK_SLEEP_DAYS = 7;
+const isReadingBook = b => !b.status || b.status === 'reading';
+const readingBooks = () => load('books', []).filter(isReadingBook);
+function linkedBook(r) {
+  if (!r || !r.bookId) return null;
+  const b = load('books', []).find(x => String(x.id) === String(r.bookId));
+  return b && isReadingBook(b) ? b : null;
+}
+const isReadingRoutine = r => !!r.bookId || /독서|읽|책|원서|자기계발서|시집|완독|필사/.test(r.text || '');
+const daysSince = d => Math.round((new Date(plannerToday() + 'T00:00:00') - new Date(d + 'T00:00:00')) / 864e5);
+function bookLastRead(b) {
+  const c = [...(b.readDates || [])];
+  if (b.startDate) c.push(b.startDate);
+  if (+b.id > 1e12) c.push(fmtDate(new Date(+b.id)));   // 책을 추가한 날
+  return c.sort().pop() || null;
+}
+function markBookRead(routineId, on) {
+  const r = load('routines', []).find(x => x.id === routineId);
+  if (!r || !r.bookId) return;
+  save('books', load('books', []).map(b => {
+    if (String(b.id) !== String(r.bookId)) return b;
+    const s = new Set(b.readDates || []);
+    on ? s.add(viewDate) : s.delete(viewDate);
+    return { ...b, readDates: [...s].sort() };
+  }));
+}
+function bookTagHtml(r) {
+  if (!isReadingRoutine(r)) return '';
+  const b = linkedBook(r);
+  return `<span class="book-tag ${b ? '' : 'empty'}" title="${b ? escHtml(b.title) + ' (눌러서 바꾸기)' : '이 루틴에서 읽는 책 고르기'}" onclick="event.stopPropagation();openBookPicker(${r.id})" ondragstart="event.stopPropagation()">📖 ${b ? escHtml(b.title) : '책 고르기'}</span>`;
+}
+function renderBookCard() {
+  const el = document.getElementById('bookList');
+  if (!el) return;
+  const books = readingBooks(), routines = load('routines', []).filter(r => !r.paused), t = plannerToday();
+  document.getElementById('bookCnt').textContent = books.length ? `${books.length}권` : '';
+  if (!books.length) { el.innerHTML = '<div class="empty-note">비서앱 독서탭에서 읽는 책을 추가해 줘</div>'; return; }
+  const rows = books.map(b => {
+    const last = bookLastRead(b), gap = last ? daysSince(last) : 0;
+    const rs = routines.filter(r => String(r.bookId) === String(b.id));
+    const sleep = gap >= BOOK_SLEEP_DAYS && !(b.snoozeUntil && b.snoozeUntil > t);
+    return { b, gap, rs, sleep, read: (b.readDates || []).includes(t) };
+  }).sort((x, y) => (y.sleep - x.sleep) || (y.gap - x.gap));
+  el.innerHTML = rows.map(({ b, gap, rs, sleep, read }) => `
+    <div class="book-row ${sleep ? 'sleep' : ''}">
+      <div class="bt">${sleep ? '😴 ' : read ? '✅ ' : '📖 '}${escHtml(b.title)}</div>
+      <div class="bm">${rs.length ? rs.map(r => routineEmoji(r) + ' ' + escHtml(r.text)).join(' · ') : '<span style="color:#c0392b">연결된 루틴 없음</span>'}
+        · ${read ? '오늘 읽음' : gap === 0 ? '오늘 추가' : `${gap}일째 안 읽음`}${b.total ? ` · ${b.current || 0}/${b.total}쪽` : ''}</div>
+      ${sleep ? `<div class="bb">
+        <button onclick="bookKeep(${b.id})">계속 읽기</button>
+        <button onclick="bookHold(${b.id})">보류</button>
+        <button onclick="bookGiveUp(${b.id})" style="color:#c0392b">포기</button>
+      </div>` : ''}
+    </div>`).join('');
+}
+function openBookPicker(routineId) {
+  const r = load('routines', []).find(x => x.id === routineId);
+  if (!r) return;
+  const cur = linkedBook(r);
+  const ov = document.createElement('div');
+  ov.id = 'bookPickerOverlay';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:90;display:flex;align-items:center;justify-content:center;padding:20px';
+  ov.onclick = e => { if (e.target === ov) ov.remove(); };
+  const books = readingBooks();
+  ov.innerHTML = `<div style="background:#fff;border-radius:16px;padding:18px;width:100%;max-width:360px;max-height:80vh;overflow:auto">
+    <div style="font-weight:800;margin-bottom:4px">📖 ${escHtml(r.text)}</div>
+    <div style="font-size:12px;color:#6b7280;margin-bottom:12px">이 루틴에서 지금 읽는 책을 골라 줘</div>
+    ${books.length ? books.map(b => `<button class="book-pick ${cur && cur.id === b.id ? 'on' : ''}" onclick="linkRoutineBook(${r.id},${b.id})">${escHtml(b.title)}${b.total ? ` <span style="color:#9aa0ad;font-size:11px">${b.current || 0}/${b.total}쪽</span>` : ''}</button>`).join('')
+      : '<div class="empty-note">읽는 중인 책이 없어. 비서앱 독서탭에서 먼저 추가해 줘</div>'}
+    <button class="book-pick" style="color:#9aa0ad" onclick="linkRoutineBook(${r.id},null)">연결 안 함</button>
+  </div>`;
+  document.body.appendChild(ov);
+}
+function linkRoutineBook(routineId, bookId) {
+  save('routines', load('routines', []).map(r => {
+    if (r.id !== routineId) return r;
+    const n = { ...r }; if (bookId) n.bookId = bookId; else delete n.bookId; return n;
+  }));
+  const ov = document.getElementById('bookPickerOverlay'); if (ov) ov.remove();
+  renderAll();
+}
+function bookKeep(id) {   // 계속 읽기: 일주일 동안 😴 알림 끄기
+  const d = new Date(plannerToday() + 'T00:00:00'); d.setDate(d.getDate() + BOOK_SLEEP_DAYS);
+  save('books', load('books', []).map(b => b.id === id ? { ...b, snoozeUntil: fmtDate(d) } : b));
+  showToast('📖 계속 읽기! 일주일 뒤에 다시 확인할게'); renderAll();
+}
+function bookHold(id) {   // 보류: 비서앱 독서예정으로 돌림, 연결된 루틴은 책을 다시 고르게
+  const b = load('books', []).find(x => x.id === id); if (!b) return;
+  if (!confirm(`『${b.title}』을 보류할까?\n비서앱 독서탭의 '읽을 예정'으로 옮겨져.`)) return;
+  save('books', load('books', []).map(x => x.id === id ? { ...x, status: 'planned' } : x));
+  showToast('⏸️ 보류했어 · 루틴에 다음 책을 골라 줘'); renderAll();
+}
+function bookGiveUp(id) {   // 포기: 비서앱과 같은 '읽다 만 책장'으로
+  const b = load('books', []).find(x => x.id === id); if (!b) return;
+  if (!confirm(`『${b.title}』을 읽다 만 책장에 넣을까?\n비서앱 독서탭에서 언제든 다시 꺼낼 수 있어.`)) return;
+  const shelf = load('giveUpShelf', []); shelf.unshift({ ...b, gaveUpAt: plannerToday() }); save('giveUpShelf', shelf);
+  save('books', load('books', []).filter(x => x.id !== id));
+  showToast('📚 책장에 넣었어 · 루틴에 다음 책을 골라 줘'); renderAll();
+}
+
 // 루틴 이모지: 비서앱에서 고른 것, 없으면 이름으로 자동 (비서앱 getRoutineEmoji와 같은 규칙)
 function getRoutineEmoji(text) {
   const t = String(text || '').toLowerCase();
@@ -904,7 +1028,7 @@ function renderChip(c, idx, hour, routines, todos, col, pos) {
   let text = c.text, done = false, color = '#888', bg = '#f0f1f7', isPinned = false, emoji = '';
   if (c.t === 'r') {
     const r = routines.find(x => x.id === c.id);
-    if (r) { text = r.text; done = (r.doneDates || []).includes(viewDate); isPinned = !!r.startTime; }
+    if (r) { text = r.text; done = (r.doneDates || []).includes(viewDate); isPinned = !!r.startTime; const bk = linkedBook(r); if (bk) text += ` 『${bk.title}』`; }
     emoji = routineEmoji(r || { text: c.text });
     const cat = catOf(c.cat);
     color = cat.color; bg = cat.light;
@@ -1009,6 +1133,7 @@ function openChipMenu(e, col, hour, idx) {
     <div class="chip-menu-row">
       <button class="chip-menu-save">💾 메모 저장</button>
       ${showPin ? `<button class="chip-menu-pin ${isPinned ? 'on' : ''}">📌 ${isPinned ? '고정됨 (눌러서 해제)' : '이 요일·시각에 고정'}</button>` : ''}
+      ${r ? `<button class="chip-menu-book" onclick="closeChipMenu();openBookPicker(${r.id})">📖 ${linkedBook(r) ? '책 바꾸기' : '책 연결'}</button>` : ''}
     </div>`;
   document.body.appendChild(menu);
   openChipMenuEl = menu;
@@ -1274,6 +1399,7 @@ function markChipDone(chip) {
     const routines = load('routines', []).map(r =>
       r.id === chip.id && !(r.doneDates || []).includes(viewDate) ? { ...r, doneDates: [...(r.doneDates || []), viewDate] } : r);
     save('routines', routines);
+    markBookRead(chip.id, true);
   } else if (chip.t === 't') {
     save('todos', load('todos', []).map(t => t.id === chip.id ? { ...t, done: true } : t));
   } else {
@@ -1286,6 +1412,7 @@ function unmarkChipDone(chip) {
     const routines = load('routines', []).map(r =>
       r.id === chip.id ? { ...r, doneDates: (r.doneDates || []).filter(d => d !== viewDate) } : r);
     save('routines', routines);
+    markBookRead(chip.id, false);
   } else if (chip.t === 't') {
     save('todos', load('todos', []).map(t => t.id === chip.id ? { ...t, done: false } : t));
   }
@@ -1653,6 +1780,7 @@ function renderStockTicker() {
 function renderAll() {
   renderDateLabel();
   renderStockTicker();
+  renderBookCard();
   renderLeft();
   renderTimetable();
   renderCeo();
@@ -1661,7 +1789,7 @@ function renderAll() {
 
 // 다른 탭(비서앱)에서 데이터가 바뀌면 자동 새로고침
 window.addEventListener('storage', e => {
-  if (['todos','routines','ceoDaily','catNames','plannerData'].includes(e.key)) renderAll();
+  if (['todos','routines','ceoDaily','catNames','plannerData','books'].includes(e.key)) renderAll();
 });
 
 // ============================================================
@@ -1679,7 +1807,8 @@ const FIREBASE_CONFIG = {
 // 플래너가 쓰는 키만 동기화
 const PLANNER_SYNC_KEYS = [
   'todos','routines','catNames','ceoDaily','plannerData','routineLog',
-  'gratitude','reflections','sleepLog','phoneUsage','moods','moodEnergy','weightLog'
+  'gratitude','reflections','sleepLog','phoneUsage','moods','moodEnergy','weightLog',
+  'books','giveUpShelf'   // 📚 지금 읽는 책 (비서앱 독서탭)
 ];
 let fbUser = null, fbRef = null;
 const DEVICE_ID = (() => {

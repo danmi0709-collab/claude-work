@@ -2723,6 +2723,16 @@ function toggleRoutine(id) {
     return { ...r, doneDates: [...doneDates, td], doneTimes };
   });
   saveRoutines(routines);
+  // 책이 연결된 루틴이면 그 책의 '읽은 날'도 같이 (하루 플래너 📚 지금 읽는 책)
+  const rr = routines.find(r => r.id === id);
+  if (rr && rr.bookId) {
+    const on = (rr.doneDates || []).includes(td);
+    saveBooks(getBooks().map(b => {
+      if (String(b.id) !== String(rr.bookId)) return b;
+      const s = new Set(b.readDates || []); on ? s.add(td) : s.delete(td);
+      return { ...b, readDates: [...s].sort() };
+    }));
+  }
   renderRoutines();
 }
 
@@ -4031,7 +4041,7 @@ function updateBookPage(id) {
     if (b.id !== id) return b;
     const newCurrent = b.total ? Math.min(val, b.total) : val;
     if (b.total && newCurrent >= b.total) finished = true;
-    let updated = {...b, current: newCurrent};
+    let updated = {...b, current: newCurrent, readDates: [...new Set([...(b.readDates || []), td])].sort()};   // 읽은 날 (플래너 '지금 읽는 책'용)
     if (b.targetEndDate && b.total) {
       const remaining = b.total - newCurrent;
       const endDate = new Date(b.targetEndDate + 'T00:00:00');
