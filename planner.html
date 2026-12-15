@@ -400,6 +400,7 @@
       </div>
       <div class="tt-head"><div>시간</div><div class="th-plan">PLAN (계획)</div><div class="th-do">DO (실제 한 일)</div></div>
       <div id="timetable"><div style="text-align:center;padding:40px 0;color:#9096ab;font-size:13px">☁️ 최신 기록을 불러오는 중...</div></div>
+      <div id="daySummary" style="border-top:2px solid #e8eaf2;padding:10px 14px;font-size:13px;font-weight:700;color:#444"></div>
     </div>
   </div>
 
@@ -789,8 +790,29 @@ function effectiveDuration(c, col) {
   return c.durationMin || 0;
 }
 
+// ── 하루 요약: PLAN 총 / DO 총 · 독서, 카테고리별 DO 시간 ──
+const hm = m => { m = Math.round(m); const h = Math.floor(m / 60), r = m % 60; return h ? `${h}시간${r ? ` ${r}분` : ''}` : `${r}분`; };
+function renderDaySummary(day) {
+  const el = document.getElementById('daySummary'); if (!el) return;
+  const routines = load('routines', []), sum = (col, f) => HOURS.reduce((a, h) => a + (day[colArrName(col)][h] || []).filter(f || (() => true)).reduce((b, c) => b + effectiveDuration(c, col), 0), 0);
+  const plan = sum('plan'), done = sum('do');
+  const isRead = c => c.t === 'r' && isReadingRoutine(routines.find(r => r.id === c.id) || { text: c.text });
+  const read = sum('do', isRead);
+  const names = getCatNames(), byCat = {};
+  HOURS.forEach(h => (day.doSlots[h] || []).forEach(c => {
+    const r = c.t === 'r' ? routines.find(x => x.id === c.id) : null;
+    const k = r ? (r.category || 'self') : c.t === 't' ? '할일' : '기타';
+    byCat[k] = (byCat[k] || 0) + effectiveDuration(c, 'do');
+  }));
+  const cats = Object.entries(byCat).filter(([, m]) => m > 0).sort((a, b) => b[1] - a[1])
+    .map(([k, m]) => { const cd = CAT_DEFS.find(c => c.key === k); return `<span style="color:${cd ? cd.color : '#6b7280'}">${escHtml(cd ? names[k] : k)} ${hm(m)}</span>`; }).join(' · ');
+  el.innerHTML = plan || done
+    ? `🧾 <span style="color:#667eea">PLAN 총 ${hm(plan)}</span> / <span style="color:#e05252">DO 총 ${hm(done)}</span> · 📚 독서 ${hm(read)}${cats ? `<div style="font-size:11px;font-weight:600;margin-top:3px">${cats}</div>` : ''}`
+    : '<span style="color:#9aa0ad;font-weight:600">🧾 오늘 PLAN·DO에 놓은 게 아직 없어</span>';
+}
 function renderTimetable() {
   const day = getDay();
+  renderDaySummary(day);
   const now = new Date();
   const isViewingToday = viewDate === plannerToday();
   const tt = document.getElementById('timetable');
@@ -1590,6 +1612,11 @@ function onResizeEnd() {
 }
 
 // DO에서 조절한 실제 소요시간을 routineLog에 기록 (비서앱 "⏱️ 소요시간 통계"와 공유)
+// 루틴의 '보통 몇 분': DO에서 기록한 실제 시간(routineLog) 최근 10번 평균, 5분 단위
+function avgRoutineMin(routineId) {
+  const xs = load('routineLog', []).filter(e => e.routineId === routineId && +e.durationMin > 0).slice(-10).map(e => +e.durationMin);
+  return xs.length ? Math.max(5, Math.round(xs.reduce((a, b) => a + b, 0) / xs.length / 5) * 5) : 0;
+}
 function logRoutineDuration(chip, hour) {
   const r = load('routines', []).find(x => x.id === chip.id);
   const log = load('routineLog', []);
@@ -1754,7 +1781,7 @@ function dropOnSlot(e, col, hour) {
       // 루틴은 하루에 여러 번 할 수 있으므로(예: 수학공부 오전+오후) 중복 없이 항상 새로 추가
       const r = load('routines', []).find(x => x.id === data.id);
       if (!r) return;
-      chip = { t: 'r', id: r.id, text: r.text, cat: r.category || 'self', durationMin: r.durationMin || (col === 'do' ? 40 : 10) };
+      chip = { t: 'r', id: r.id, text: r.text, cat: r.category || 'self', durationMin: avgRoutineMin(r.id) || r.durationMin || (col === 'do' ? 40 : 10) };
     } else {
       // 할일은 기존처럼: 같은 칸 안에 이미 배치돼 있으면 옮기기 (중복 방지, 다른 칸엔 영향 없음)
       const arr = day[arrName];
