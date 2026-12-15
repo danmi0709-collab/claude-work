@@ -4258,11 +4258,12 @@ function renderBookRoutineBox() {
   const reading = getBooks().filter(b => !b.status || b.status === 'reading');
   el.innerHTML = `<div class="card" style="margin-bottom:12px">
     <div style="font-size:14px;font-weight:800;margin-bottom:8px">🔁 독서 루틴 <span style="font-size:11px;color:#888;font-weight:600">· 루틴마다 지금 읽는 책 (플래너와 같이 바뀜)</span></div>
-    ${rs.map(r => {
+    ${(() => { const cn = getCatNames(); return CAT_DEFS.map(c => [c, rs.filter(r => (r.category || 'self') === c.key || (c.key === 'self' && !CAT_DEFS.some(d => d.key === (r.category || 'self'))))]).filter(([, g]) => g.length)
+      .map(([c, g]) => `<div style="font-size:11px;font-weight:800;color:${c.color};margin:8px 0 2px">${escHtml(cn[c.key] || c.defaultName)} 독서</div>` + g.map(r => {
       const b = getBooks().find(x => String(x.id) === String(r.bookId));
       const held = b && b.status === 'planned' && b.heldAt;
       const ok = b && (!b.status || b.status === 'reading');
-      return `<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid #f0f0f3">
+      return `<div style="display:flex;align-items:center;gap:8px;padding:6px 0 6px 8px;border-top:1px solid #f0f0f3;border-left:3px solid ${c.color}">
         <span style="font-size:18px">${r.emoji || getRoutineEmoji(r.text)}</span>
         <span style="flex:1;min-width:0;font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(r.text)}${held ? ' <span style="font-size:10px;color:#888">⏸️ 보류 중</span>' : ''}</span>
         <select onchange="setRoutineBook(${r.id}, this.value)" style="max-width:48%;padding:5px 6px;border-radius:8px;border:1.5px solid ${ok ? '#f0d78c' : '#f0b27a'};background:${ok ? '#fff8e1' : '#fff4e6'};font-size:12px;font-family:inherit">
@@ -4271,7 +4272,7 @@ function renderBookRoutineBox() {
         </select>
         <button onclick="setReadingFlagA(${r.id},false)" title="독서 루틴 아님" style="border:none;background:none;color:#bbb;cursor:pointer;font-size:13px;padding:2px">✕</button>
       </div>`;
-    }).join('')}
+    }).join('')).join(''); })()}
     ${others.length ? `<select onchange="if(this.value)setReadingFlagA(+this.value,true)" style="width:100%;margin-top:8px;padding:7px 8px;border:1.5px dashed #ddd;border-radius:9px;background:#fff;color:#888;font-size:12px;font-family:inherit">
       <option value="">＋ 다른 루틴을 독서 루틴으로…</option>${others.map(r => `<option value="${r.id}">${r.emoji || getRoutineEmoji(r.text)} ${escHtml(r.text)}</option>`).join('')}</select>` : ''}
   </div>`;

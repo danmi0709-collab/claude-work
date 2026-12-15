@@ -938,7 +938,8 @@ function renderBookCard() {
   // ① 독서 루틴: 고른 책 / 고르는 중. 체크·끌기는 오늘의 루틴과 똑같이
   const rows = routines.map(r => ({ r, b: linkedBook(r), h: heldBook(r) })).map(x => ({ ...x, i: x.b ? info(x.b) : null }))
     .sort((x, y) => (isScheduledOn(y.r, viewDate) - isScheduledOn(x.r, viewDate)) || ((!x.b) - (!y.b)) || ((y.i && y.i.sleep) - (x.i && x.i.sleep)));
-  const routineHtml = rows.map(({ r, b, h, i }) => {
+  const rowHtml = ({ r, b, h, i }) => {
+    const cc = catOf(r.category || 'self');
     const done = (r.doneDates || []).includes(viewDate), today = isScheduledOn(r, viewDate) && !(r.skipDates || []).includes(viewDate);
     const phs = placedHours('plan', 'r', r.id), phDos = placedHours('do', 'r', r.id);
     const where = (phs.length ? ` · <span style="color:#667eea">계획${phs.map(x => timeLabel(x.hour, x.min)).join('·')}</span>` : '') + (phDos.length ? ` · <span style="color:#c0392b">실행${phDos.map(x => timeLabel(x.hour, x.min)).join('·')}</span>` : '');
@@ -946,7 +947,7 @@ function renderBookCard() {
     if (b) line = `<span class="bk" onclick="event.stopPropagation();openBookPicker(${r.id})">${i.sleep ? '😴' : i.read ? '✅' : '📖'} 『${escHtml(b.title)}』</span> · ${i.read ? '오늘 읽음' : i.gap === 0 ? '오늘 추가' : `${i.gap}일째 안 읽음`}${b.total ? ` · ${b.current || 0}/${b.total}쪽` : ''}${weekGain(b) ? ` · <b style="color:#2e7d32">이번 주 +${weekGain(b)}쪽</b>` : ''}`;
     else if (h) line = `<span class="bk held" onclick="event.stopPropagation();openBookPicker(${r.id})">⏸️ 『${escHtml(h.title)}』 보류 중</span> · 이 루틴을 하면 다시 읽는 중으로`;
     else line = `<span class="bk picking" onclick="event.stopPropagation();openBookPicker(${r.id})">🔍 책 고르는 중 · 눌러서 고르기</span>`;
-    return `<div class="book-row ${b && i.sleep ? 'sleep' : ''} ${!b && !h ? 'pick' : ''} ${today ? '' : 'not-today'}" draggable="true" style="cursor:grab" ondragstart="dragFromList(event,'r',${r.id})">
+    return `<div class="book-row ${b && i.sleep ? 'sleep' : ''} ${!b && !h ? 'pick' : ''} ${today ? '' : 'not-today'}" draggable="true" style="cursor:grab;border-left:4px solid ${cc.color}" ondragstart="dragFromList(event,'r',${r.id})">
       <div class="bt" style="display:flex;align-items:center;gap:6px">
         <input type="checkbox" ${done ? 'checked' : ''} onchange="toggleRoutineDone(${r.id})" onclick="event.stopPropagation()" style="width:15px;height:15px;flex-shrink:0">
         <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;${done ? 'text-decoration:line-through;color:#8a8f9c' : ''}">${routineEmoji(r)} ${escHtml(r.text)}</span>
@@ -960,7 +961,13 @@ function renderBookCard() {
         <button onclick="bookGiveUp(${b.id})" style="color:#c0392b">포기</button>
       </div>` : ''}
     </div>`;
-  }).join('');
+  };
+  // 카테고리별로 묶어서 (오늘의 루틴 목록과 같은 색·이름)
+  const catNames = getCatNames(), known = CAT_DEFS.map(c => c.key);
+  const routineHtml = CAT_DEFS.map(c => [c, rows.filter(x => (x.r.category || 'self') === c.key)])
+    .concat([[catOf('self'), rows.filter(x => !known.includes(x.r.category || 'self'))]])
+    .filter(([, g]) => g.length)
+    .map(([c, g]) => `<div style="font-size:11px;font-weight:800;color:${c.color};margin:8px 0 4px">${escHtml(catNames[c.key] || c.defaultName)} 독서</div>` + g.map(rowHtml).join('')).join('');
   // ② 어느 루틴에도 안 걸린 '읽는 중' 책
   const linked = new Set(routines.map(r => String(r.bookId)));
   const loose = books.filter(b => !linked.has(String(b.id)));
