@@ -401,7 +401,7 @@
       <div class="tt-head"><div>시간</div><div class="th-plan">PLAN (계획)</div><div class="th-do">DO (실제 한 일)</div></div>
       <div id="timetable"><div style="text-align:center;padding:40px 0;color:#9096ab;font-size:13px">☁️ 최신 기록을 불러오는 중...</div></div>
       <div id="daySummary" style="border-top:2px solid #e8eaf2;padding:10px 14px;font-size:13px;font-weight:700;color:#444"></div>
-      <div id="plannerVer" style="text-align:right;font-size:10px;color:#b8bcc8;padding:0 14px 6px">버전 12/15-c · 이 글자가 안 보이면 새로고침</div>
+      <div id="plannerVer" style="text-align:right;font-size:10px;color:#b8bcc8;padding:0 14px 6px">버전 12/15-d</div>
     </div>
   </div>
 
@@ -2310,6 +2310,48 @@ setInterval(() => {
   if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA')) return;
   renderTimetable();
 }, 60000);
+</script>
+<script>
+// 🆕 새 버전 알림 — 고칠 때마다 APP_VER를 바꾼다 (CLAUDE.md 참고)
+//  ① 사이트에 새 버전이 올라왔는데 이 화면이 예전 것 → "새 버전 나옴 · 눌러서 새로고침"
+//  ② 저장소(master)엔 새 버전이 있는데 15분 넘게 사이트에 반영 안 됨 → "반영 멈춤" 경고 (Netlify 크레딧 소진 같은 경우)
+const APP_VER = '12/15-d';
+(function () {
+  const file = (location.pathname.split('/').pop() || 'index.html');
+  const RAW = 'https://raw.githubusercontent.com/danmi0709-collab/claude-work/master/' + file;
+  const verOf = txt => { const m = /const APP_VER = '([^']+)'/.exec(txt || ''); return m ? m[1] : null; };
+  const get = url => fetch(url + (url.includes('?') ? '&' : '?') + '_v=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : null).catch(() => null);
+  function banner(kind, msg) {
+    let b = document.getElementById('verBanner');
+    if (!b) {
+      b = document.createElement('div'); b.id = 'verBanner';
+      b.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:99999;max-width:calc(100% - 32px);padding:10px 14px;border-radius:12px;font:700 13px/1.4 inherit;box-shadow:0 4px 16px rgba(0,0,0,.18);cursor:pointer;display:flex;gap:10px;align-items:center';
+      document.body.appendChild(b);
+    }
+    b.style.background = kind === 'new' ? '#667eea' : '#fff3e0'; b.style.color = kind === 'new' ? '#fff' : '#b45309';
+    b.innerHTML = `<span>${msg}</span><span data-x style="opacity:.7;font-weight:400;padding-left:4px">✕</span>`;
+    b.onclick = e => { if (e.target.hasAttribute('data-x')) { b.remove(); return; } if (kind === 'new') location.reload(); else b.remove(); };
+  }
+  let busy = false;
+  async function check() {
+    if (busy || document.hidden) return; busy = true;
+    try {
+      const served = verOf(await get(location.pathname));
+      if (served && served !== APP_VER) { banner('new', `🆕 새 버전 나옴 (${served}) · 눌러서 새로고침`); return; }
+      const repo = verOf(await get(RAW));
+      if (!repo || repo === APP_VER || (served && repo === served)) return;
+      const key = '_verLag_' + file + '_' + repo; let since = 0;
+      try { since = +localStorage.getItem(key) || 0; if (!since) { since = Date.now(); localStorage.setItem(key, since); } } catch (e) {}
+      if (since && Date.now() - since > 15 * 60 * 1000)
+        banner('lag', `⚠️ 새 버전(${repo})이 ${Math.round((Date.now() - since) / 60000)}분째 사이트에 반영 안 됨 · 배포가 멈췄을 수 있어 (지금 화면 ${APP_VER})`);
+    } finally { busy = false; }
+  }
+  window.APP_VER = APP_VER;
+  const vEl = document.getElementById('plannerVer'); if (vEl) vEl.textContent = '버전 ' + APP_VER;
+  setTimeout(check, 4000);
+  setInterval(check, 10 * 60 * 1000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+})();
 </script>
 </body>
 </html>

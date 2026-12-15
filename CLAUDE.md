@@ -43,3 +43,4 @@
 - push 시 네트워크 오류가 나면 `git pushretry`로 재시도해줘 (최대 3회 자동 재시도)
 - 실제 배포되는 브랜치는 master야. 세션이 별도 작업 브랜치(feature branch)에서 커밋했다면, 끝날 때 반드시 master까지 merge하고 push해줘. master에 안 들어가면 사이트(Netlify/Vercel)에 반영이 안 돼
 - 2026-12-15: Netlify 팀 크레딧 소진으로 production 배포가 멈춤(Skipped). 지금 확실히 반영되는 곳은 GitHub Pages: https://danmi0709-collab.github.io/claude-work/planner.html (루트에 `.nojekyll`이 있어야 빌드됨. 지우지 말 것). push 후 actions/runs의 'pages build and deployment' 성공까지 확인한다.
+- planner.html·app.html을 고치면 맨 아래 `const APP_VER = '…'`를 새 값(예: 12/16-a)으로 바꾼다. 화면이 사이트·저장소 버전과 비교해 '🆕 새 버전 나옴'·'⚠️ 반영 멈춤' 알림을 띄우는 기준이다.
