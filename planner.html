@@ -60,6 +60,7 @@
   .pick-text { flex: 1; min-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .placed-tag { font-size: 10px; color: #667eea; font-weight: 700; flex-shrink: 0; }
   .placed-tag-do { font-size: 10px; color: #c0392b; font-weight: 700; flex-shrink: 0; }
+  .due-badge { font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 6px; cursor: pointer; flex-shrink: 0; white-space: nowrap; }
   .overdue-tag { font-size: 10px; color: #ef4444; font-weight: 700; flex-shrink: 0; }
   .days-tag { font-size: 10px; color: #5b6472; font-weight: 700; flex-shrink: 0; }
   .book-tag { font-size: 10px; font-weight: 700; color: #8a5a00; background: #fff3cd; border: 1px solid #f0d78c; border-radius: 8px; padding: 1px 6px; max-width: 110px; min-width: 44px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 3 auto; cursor: pointer; }
@@ -376,6 +377,7 @@
       <div id="todoList"></div>
       <div class="quick-add">
         <input type="text" lang="ko" id="quickTodoInput" placeholder="새 할일 추가" onkeydown="if(event.key==='Enter')quickAddTodo()">
+        <input type="date" id="quickTodoDue" title="기한 (비우면 이 날짜)" style="flex:0 0 112px;padding:7px 4px;font-size:12px">
         <button onclick="quickAddTodo()">＋</button>
       </div>
     </div>
@@ -403,7 +405,7 @@
       <div class="tt-head"><div>시간</div><div class="th-plan">PLAN (계획)</div><div class="th-do">DO (실제 한 일)</div></div>
       <div id="timetable"><div style="text-align:center;padding:40px 0;color:#9096ab;font-size:13px">☁️ 최신 기록을 불러오는 중...</div></div>
       <div id="daySummary" style="border-top:2px solid #e8eaf2;padding:10px 14px;font-size:13px;font-weight:700;color:#444"></div>
-      <div id="plannerVer" style="text-align:right;font-size:10px;color:#b8bcc8;padding:0 14px 6px">버전 12/16-b</div>
+      <div id="plannerVer" style="text-align:right;font-size:10px;color:#b8bcc8;padding:0 14px 6px">버전 12/16-c</div>
     </div>
   </div>
 
@@ -620,8 +622,7 @@ function renderLeft() {
     return `<div class="pick-item ${(phs.length || phDos.length) ? 'placed' : ''} ${future ? 'not-today' : ''}" draggable="true" ondragstart="dragFromList(event,'t',${t.id})">
       <input type="checkbox" onchange="toggleTodoDone(${t.id})" onclick="event.stopPropagation()">
       <span class="pick-text">${t.star ? '⭐ ' : ''}${escHtml(t.text)}</span>
-      ${overdue ? '<span class="overdue-tag">기한지남</span>' : ''}
-      ${future ? `<span class="date-tag">${t.date.slice(5).replace('-','/')}</span>` : ''}
+      ${dueBadge(t, viewDate)}
       ${phs.length ? `<span class="placed-tag">계획${phs.map(p => timeLabel(p.hour, p.min)).join('·')}</span>` : ''}
       ${phDos.length ? `<span class="placed-tag-do">실행${phDos.map(p => timeLabel(p.hour, p.min)).join('·')}</span>` : ''}
     </div>`;
@@ -645,14 +646,49 @@ function toggleTodoDone(id) {
   showToast('할일 완료! ✅');
   renderAll();
 }
+
+// 📅 할일 기한(=todo.date). D-day 배지 + 눌러서 바꾸는 창 (플래너·비서앱 같은 방식)
+const ymdOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+function dueDiff(due, ref) { return Math.round((new Date(due + 'T00:00:00') - new Date(ref + 'T00:00:00')) / 86400000); }
+function dueBadge(t, ref) {
+  if (t.done) return t.date ? `<span class="due-badge" style="color:#b0b4bf;background:#f4f5f8" onclick="event.stopPropagation();openDuePicker(${t.id})">${t.date.slice(5).replace('-', '/')}</span>` : '';
+  if (!t.date) return `<span class="due-badge" title="기한 정하기" style="color:#b0b4bf;background:#f4f5f8" onclick="event.stopPropagation();openDuePicker(${t.id})">📅</span>`;
+  const n = dueDiff(t.date, ref), md = t.date.slice(5).replace('-', '/');
+  const [txt, fg, bg] = n < 0 ? [`${-n}일 지남`, '#dc2626', '#fee2e2'] : n === 0 ? ['오늘까지', '#c2410c', '#ffedd5'] : n <= 2 ? [`D-${n}`, '#c2410c', '#fff7ed'] : [`D-${n}`, '#4b5563', '#f1f3f7'];
+  return `<span class="due-badge" title="기한 ${md} · 눌러서 바꾸기" style="color:${fg};background:${bg}" onclick="event.stopPropagation();openDuePicker(${t.id})">${txt}${n > 2 || n < 0 ? ` <span style="font-weight:400;opacity:.75">${md}</span>` : ''}</span>`;
+}
+function openDuePicker(id) {
+  const t = load('todos', []).find(x => x.id === id); if (!t) return;
+  const old = document.getElementById('dueOverlay'); if (old) old.remove();
+  const now = new Date(), add = n => { const d = new Date(now); d.setDate(d.getDate() + n); return ymdOf(d); };
+  const dow = now.getDay(), fri = add(((5 - dow) + 7) % 7), nextMon = add(((8 - dow) % 7) || 7);
+  const quick = [['오늘', add(0)], ['내일', add(1)], ['이번 주 금', fri], ['다음 주 월', nextMon], ['1주 뒤', add(7)]];
+  const ov = document.createElement('div'); ov.id = 'dueOverlay';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:96;display:flex;align-items:center;justify-content:center;padding:20px';
+  ov.onclick = e => { if (e.target === ov) ov.remove(); };
+  ov.innerHTML = `<div style="background:#fff;border-radius:16px;padding:18px;width:100%;max-width:320px;font-family:inherit">
+    <div style="font-weight:800;margin-bottom:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">📅 ${escHtml(t.text)}</div>
+    <div style="font-size:12px;color:#6b7280;margin-bottom:10px">언제까지 할까? ${t.date ? `(지금 ${t.date.slice(5).replace('-', '/')})` : '(기한 없음)'}</div>
+    <input type="date" id="dueInput" value="${t.date || ''}" style="width:100%;box-sizing:border-box;padding:9px;border:1.5px solid #e2e4ec;border-radius:10px;font-size:15px;font-family:inherit;margin-bottom:8px">
+    <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px">${quick.map(([l, v]) => `<button data-d="${v}" style="flex:1 0 28%;border:1px solid #e2e4ec;background:#f8f9fc;border-radius:8px;padding:6px 0;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit">${l}</button>`).join('')}
+      <button data-d="" style="flex:1 0 28%;border:1px solid #e2e4ec;background:#fff;border-radius:8px;padding:6px 0;font-size:12px;color:#9aa0ad;cursor:pointer;font-family:inherit">기한 없음</button></div>
+    <div style="display:flex;gap:6px"><button id="dueCancel" style="flex:1;border:1.5px solid #e2e4ec;background:#fff;border-radius:10px;padding:10px;font-weight:700;cursor:pointer;font-family:inherit">닫기</button>
+      <button id="dueSave" style="flex:2;border:none;background:#667eea;color:#fff;border-radius:10px;padding:10px;font-weight:800;cursor:pointer;font-family:inherit">저장</button></div></div>`;
+  document.body.appendChild(ov);
+  const set = v => { save('todos', load('todos', []).map(x => x.id === id ? { ...x, date: v || '' } : x)); ov.remove(); showToast(v ? `📅 기한 ${v.slice(5).replace('-', '/')}로 정했어` : '📅 기한 없앴어'); renderAll(); };
+  ov.querySelectorAll('[data-d]').forEach(b => b.onclick = () => set(b.dataset.d));
+  document.getElementById('dueCancel').onclick = () => ov.remove();
+  document.getElementById('dueSave').onclick = () => set(document.getElementById('dueInput').value);
+}
 function quickAddTodo() {
   const inp = document.getElementById('quickTodoInput');
   const text = inp.value.trim();
   if (!text) return;
   const todos = load('todos', []);
-  todos.unshift({ id: Date.now(), text, date: viewDate, star: false, done: false, createdAt: plannerToday() });
+  const dueEl = document.getElementById('quickTodoDue');
+  todos.unshift({ id: Date.now(), text, date: (dueEl && dueEl.value) || viewDate, star: false, done: false, createdAt: plannerToday() });
   save('todos', todos);
-  inp.value = '';
+  inp.value = ''; if (dueEl) dueEl.value = '';
   renderLeft();
 }
 
@@ -2364,7 +2400,7 @@ setInterval(() => {
 // 🆕 새 버전 알림 — 고칠 때마다 APP_VER를 바꾼다 (CLAUDE.md 참고)
 //  ① 사이트에 새 버전이 올라왔는데 이 화면이 예전 것 → "새 버전 나옴 · 눌러서 새로고침"
 //  ② 저장소(master)엔 새 버전이 있는데 15분 넘게 사이트에 반영 안 됨 → "반영 멈춤" 경고 (Netlify 크레딧 소진 같은 경우)
-const APP_VER = '12/16-b';
+const APP_VER = '12/16-c';
 (function () {
   const file = (location.pathname.split('/').pop() || 'index.html');
   const RAW = 'https://raw.githubusercontent.com/danmi0709-collab/claude-work/master/' + file;
