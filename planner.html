@@ -57,11 +57,26 @@
   .pick-item.done-item .pick-text { text-decoration: line-through; color: #8a8f9c; }
   .pick-item .cat-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
   .pick-item input[type=checkbox] { width: 15px; height: 15px; cursor: pointer; flex-shrink: 0; }
-  .pick-text { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pick-text { flex: 1; min-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .placed-tag { font-size: 10px; color: #667eea; font-weight: 700; flex-shrink: 0; }
   .placed-tag-do { font-size: 10px; color: #c0392b; font-weight: 700; flex-shrink: 0; }
   .overdue-tag { font-size: 10px; color: #ef4444; font-weight: 700; flex-shrink: 0; }
   .days-tag { font-size: 10px; color: #5b6472; font-weight: 700; flex-shrink: 0; }
+  .book-tag { font-size: 10px; font-weight: 700; color: #8a5a00; background: #fff3cd; border: 1px solid #f0d78c; border-radius: 8px; padding: 1px 6px; max-width: 110px; min-width: 44px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 3 auto; cursor: pointer; }
+  .book-tag.empty { color: #9aa0ad; background: #f4f5f8; border-color: #e2e4ec; }
+  .book-row { padding: 7px 8px; border-radius: 10px; background: #f8f9fc; margin-bottom: 6px; font-size: 12px; }
+  .book-row.sleep { background: #fff4f4; border: 1px solid #f5c2c2; }
+  .book-row .bt { font-weight: 800; color: #333; }
+  .book-row .bm { font-size: 11px; color: #6b7280; margin-top: 2px; }
+  .book-row .bk { font-weight: 800; color: #8a5a00; cursor: pointer; }
+  .book-row .bk.picking { color: #d35400; text-decoration: underline; }
+  .book-row .bk.held { color: #888; }
+  .book-row.pick { background: #fff8ef; border: 1px dashed #f0b27a; }
+  .book-row.not-today { opacity: 0.6; }
+  .book-row .bb { display: flex; gap: 4px; margin-top: 5px; }
+  .book-row .bb button { flex: 1; border: 1px solid #e2e4ec; background: #fff; border-radius: 8px; padding: 4px 0; font-size: 11px; font-weight: 700; cursor: pointer; font-family: inherit; }
+  .book-pick { display: block; width: 100%; text-align: left; border: 1.5px solid #e2e4ec; background: #fff; border-radius: 10px; padding: 9px 12px; margin-bottom: 6px; font-size: 13px; cursor: pointer; font-family: inherit; }
+  .book-pick.on { border-color: #e0b100; background: #fff8e1; font-weight: 800; }
   .date-tag { font-size: 10px; color: #5b6472; font-weight: 700; flex-shrink: 0; }
   .pin-tag {
     font-size: 10px; color: #8a5a00; font-weight: 700; flex-shrink: 0;
@@ -126,13 +141,11 @@
   .plan-cell, .do-cell {
     border-right: 1px solid #f0f1f7; position: relative; min-width: 0; min-height: 34px;
   }
-  /* 10분 단위 연한 회색 구분선 */
+  /* 5분 단위 구분선 (10분 선은 조금 진하게, 5분 선은 아주 연하게) */
   .plan-cell, .do-cell {
-    background-image:
-      linear-gradient(#e7e9f1,#e7e9f1), linear-gradient(#e7e9f1,#e7e9f1), linear-gradient(#e7e9f1,#e7e9f1),
-      linear-gradient(#e7e9f1,#e7e9f1), linear-gradient(#e7e9f1,#e7e9f1);
+    background-image: linear-gradient(#f3f4f8,#f3f4f8), linear-gradient(#e7e9f1,#e7e9f1), linear-gradient(#f3f4f8,#f3f4f8), linear-gradient(#e7e9f1,#e7e9f1), linear-gradient(#f3f4f8,#f3f4f8), linear-gradient(#e7e9f1,#e7e9f1), linear-gradient(#f3f4f8,#f3f4f8), linear-gradient(#e7e9f1,#e7e9f1), linear-gradient(#f3f4f8,#f3f4f8), linear-gradient(#e7e9f1,#e7e9f1), linear-gradient(#f3f4f8,#f3f4f8);
     background-size: 1px 100%; background-repeat: no-repeat;
-    background-position: 16.667% 0, 33.333% 0, 50% 0, 66.667% 0, 83.333% 0;
+    background-position: 8.333% 0, 16.667% 0, 25.000% 0, 33.333% 0, 41.667% 0, 50.000% 0, 58.333% 0, 66.667% 0, 75.000% 0, 83.333% 0, 91.667% 0;
   }
   .tick {
     position: absolute; top: 0; transform: translateX(-50%);
@@ -141,9 +154,7 @@
   /* PLAN(회색) ↔ DO(빨간색) 구분 */
   .do-cell {
     border-left: 2px solid #555;
-    background-image:
-      linear-gradient(#f3dcdc,#f3dcdc), linear-gradient(#f3dcdc,#f3dcdc), linear-gradient(#f3dcdc,#f3dcdc),
-      linear-gradient(#f3dcdc,#f3dcdc), linear-gradient(#f3dcdc,#f3dcdc);
+    background-image: linear-gradient(#faeeee,#faeeee), linear-gradient(#f3dcdc,#f3dcdc), linear-gradient(#faeeee,#faeeee), linear-gradient(#f3dcdc,#f3dcdc), linear-gradient(#faeeee,#faeeee), linear-gradient(#f3dcdc,#f3dcdc), linear-gradient(#faeeee,#faeeee), linear-gradient(#f3dcdc,#f3dcdc), linear-gradient(#faeeee,#faeeee), linear-gradient(#f3dcdc,#f3dcdc), linear-gradient(#faeeee,#faeeee);
   }
   .do-cell .tick { color: #c1656a; }
   .th-plan { color: #444; }
@@ -151,12 +162,13 @@
   .plan-cell.drag-over { background: #eef1ff; outline: 2px dashed #667eea; outline-offset: -2px; }
   .do-cell.drag-over { background-color: #fbe9e9; outline: 2px dashed #e05252; outline-offset: -2px; }
   .plan-cell .add-btn, .do-cell .add-btn {
-    position: absolute; right: 2px; top: 4px; z-index: 3;
-    opacity: 0; border: none; background: none; color: #6b7280; font-size: 14px;
-    cursor: pointer; padding: 0 3px;
+    position: absolute; right: 2px; bottom: 1px; z-index: 1;   /* 칩(z 2) 아래 → 칩의 ✕를 가리지 않음 */
+    opacity: 0; pointer-events: none; border: none; background: none; color: #6b7280; font-size: 14px;
+    cursor: pointer; padding: 0 3px; line-height: 1;
   }
   .do-cell .add-btn { color: #c1656a; }
-  .plan-cell:hover .add-btn, .do-cell:hover .add-btn { opacity: 1; }
+  .plan-cell:hover .add-btn, .do-cell:hover .add-btn { opacity: 1; pointer-events: auto; }
+  .plan-cell:has(.chip:hover) .add-btn, .do-cell:has(.chip:hover) .add-btn { opacity: 0; pointer-events: none; }   /* 칩 위에 있을 땐 ＋ 숨김 */
   /* 칩을 실제 분(min) 위치에 맞춰 절대 배치 (드롭한 자리 = 눈에 보이는 자리) */
   .chip {
     position: absolute; top: 3px;
@@ -165,10 +177,12 @@
     border: 1px solid transparent; background: #f0f1f7; user-select: none; z-index: 2;
   }
   .chip .chip-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chip .chip-emoji { flex-shrink: 0; font-size: 13px; line-height: 1; margin-right: 1px; }
   .chip .chip-min { font-size: 10px; font-weight: 800; color: #4b5563; flex-shrink: 0; }
   .chip.done .chip-text { text-decoration: line-through; opacity: 0.6; }
   .do-cell .chip.done .chip-text { text-decoration: none; }
-  .chip .x { border: none; background: none; color: #6b7280; cursor: pointer; font-size: 11px; padding: 0; flex-shrink: 0; }
+  .chip .x { border: none; background: none; color: #6b7280; cursor: pointer; font-size: 12px; padding: 2px 3px; margin: -2px -3px -2px 0; border-radius: 5px; flex-shrink: 0; line-height: 1; }
+  .chip .x:hover { background: #fee2e2; color: #dc2626; }
   .chip .memo-mark { font-size: 9px; flex-shrink: 0; }
   .chip .pin-mark { font-size: 9px; flex-shrink: 0; }
   /* DO의 루틴은 실제 길이(분)만큼 넓은 막대(chip-block) 자체가 되고, 오른쪽 끝에 손잡이가 붙음 */
@@ -207,7 +221,8 @@
   .memo-area textarea:focus { border-color: #667eea; }
 
   /* ── 오른쪽: CEO·오늘기록 ── */
-  .ceo-group { margin-bottom: 12px; }
+  .ceo-group { margin-bottom: 12px; border-radius: 10px; transition: background .15s; }
+  .ceo-group.drag-over { background: #f3f4ff; outline: 2px dashed #667eea; outline-offset: 2px; }
   .ceo-group:last-child { margin-bottom: 0; }
   .ceo-head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
   .ceo-head .dot { width: 8px; height: 8px; border-radius: 50%; }
@@ -317,7 +332,7 @@
 <body>
 
 <header>
-  <h1>🗓️ 하루 플래너</h1>
+  <div><h1>🗓️ 하루 플래너</h1><div id="stockTicker" style="display:none;font-size:12px;font-weight:700;margin-top:2px;white-space:nowrap"></div></div>
   <div class="date-nav">
     <button onclick="moveDate(-1)">◀</button>
     <div>
@@ -364,6 +379,12 @@
         <button onclick="quickAddTodo()">＋</button>
       </div>
     </div>
+    <div class="card" id="bookCard">
+      <div class="card-title">📚 지금 읽는 책 · 독서 루틴 <span class="cnt" id="bookCnt"></span>
+        <a class="app-link" href="app.html#tab-book" target="_blank" rel="noopener">📱 독서탭</a>
+      </div>
+      <div id="bookList"></div>
+    </div>
     <div class="card">
       <div class="card-title">🔄 오늘의 루틴 <span class="cnt" id="routineCnt"></span>
         <a class="app-link" href="app.html#tab-routine" target="_blank" rel="noopener">📱 비서앱</a>
@@ -381,6 +402,8 @@
       </div>
       <div class="tt-head"><div>시간</div><div class="th-plan">PLAN (계획)</div><div class="th-do">DO (실제 한 일)</div></div>
       <div id="timetable"><div style="text-align:center;padding:40px 0;color:#9096ab;font-size:13px">☁️ 최신 기록을 불러오는 중...</div></div>
+      <div id="daySummary" style="border-top:2px solid #e8eaf2;padding:10px 14px;font-size:13px;font-weight:700;color:#444"></div>
+      <div id="plannerVer" style="text-align:right;font-size:10px;color:#b8bcc8;padding:0 14px 6px">버전 12/16-b</div>
     </div>
   </div>
 
@@ -393,10 +416,11 @@
     <div class="card" style="border-left:4px solid #667eea">
       <div class="card-title">📝 오늘기록</div>
       <div class="rec-grid3">
-        <div><div class="rec-lbl">🌙 전날 취침</div><input type="time" id="recBed" class="rec-input" oninput="scheduleRecordAutoSave()"></div>
-        <div><div class="rec-lbl">🌅 기상</div><input type="time" id="recWake" class="rec-input" oninput="scheduleRecordAutoSave()"></div>
+        <div><div class="rec-lbl">🌙 전날 취침</div><input type="time" id="recBed" class="rec-input" oninput="scheduleRecordAutoSave();showRecSleep()"></div>
+        <div><div class="rec-lbl">🌅 기상</div><input type="time" id="recWake" class="rec-input" oninput="scheduleRecordAutoSave();showRecSleep()"></div>
         <div><div class="rec-lbl">⚖️ 체중(kg)</div><input type="number" id="recWeight" step="0.1" min="30" max="200" placeholder="52.3" class="rec-input" oninput="scheduleRecordAutoSave()"></div>
       </div>
+      <div id="recSleepDur" style="font-size:12px;color:#444;margin:-3px 0 9px"></div>
       <div style="margin-bottom:9px">
         <div class="rec-lbl">📱 어제 폰 사용시간 (예: 0320)</div>
         <input type="text" lang="ko" id="recPhone" placeholder="0320 → 3시간 20분" class="rec-input" oninput="scheduleRecordAutoSave()">
@@ -414,8 +438,8 @@
         <button data-e="mid" onclick="pickEnergy('mid')">⚡ 보통</button>
         <button data-e="low" onclick="pickEnergy('low')">😴 낮음</button>
       </div>
-      <div class="rec-lbl">🙏 오늘 감사한 일</div>
-      <textarea lang="ko" id="recGratitude" class="rec-input" rows="2" style="resize:none;margin-bottom:9px" placeholder="오늘 감사한 일을 적어요..." oninput="scheduleRecordAutoSave()"></textarea>
+      <div class="rec-lbl">🙌 해냈습니다! 감사합니다!</div>
+      <textarea lang="ko" id="recGratitude" class="rec-input" rows="3" style="resize:none;margin-bottom:9px" placeholder="예) 원고 2쪽 해냈습니다! 하리와 산책할 수 있어서 감사합니다!" oninput="scheduleRecordAutoSave()"></textarea>
       <div class="rec-lbl">🌱 오늘의 배움</div>
       <textarea lang="ko" id="recGood" class="rec-input" rows="2" placeholder="💡 오늘 배운 것" style="margin-bottom:5px;resize:vertical" oninput="scheduleRecordAutoSave()"></textarea>
       <textarea lang="ko" id="recRegret" class="rec-input" rows="2" placeholder="🔄 생각이 바뀐 게 있다면 (없으면 비워도 돼요)" style="margin-bottom:5px;resize:vertical" oninput="scheduleRecordAutoSave()"></textarea>
@@ -464,6 +488,7 @@ function getCatNames() {
 
 function fmtDate(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
 // 플래너 기준 "오늘": 새벽 3시 전이면 전날로 취급
+function prevDateOf(t) { const d = new Date(t + 'T00:00:00'); d.setDate(d.getDate() - 1); return fmtDate(d); }
 function plannerToday() {
   const n = new Date();
   if (n.getHours() < 3) n.setDate(n.getDate() - 1);
@@ -549,7 +574,7 @@ function placedHours(col, type, id) {
 function renderLeft() {
   const catNames = getCatNames();
   // 루틴: 전부 표시 (오늘 예정인 것 먼저, 나머지는 요일 태그 표시)
-  const routines = load('routines', []).filter(r => !r.paused);
+  const routines = load('routines', []).filter(r => !r.paused && !isReadingRoutine(r));   // 독서 루틴은 📚 지금 읽는 책 박스로
   const rl = document.getElementById('routineList');
   document.getElementById('routineCnt').textContent = routines.length ? `${routines.length}개` : '';
   if (!routines.length) rl.innerHTML = '<div class="empty-note">루틴 탭에서 루틴을 만들어 보세요</div>';
@@ -570,7 +595,9 @@ function renderLeft() {
             ondragstart="dragFromList(event,'r',${r.id})">
             <input type="checkbox" ${done ? 'checked' : ''} onchange="toggleRoutineDone(${r.id})" onclick="event.stopPropagation()">
             <span class="cat-dot" style="background:${cat.color}"></span>
-            <span class="pick-text">${escHtml(r.text)}</span>
+            <span class="pick-text">${routineEmoji(r)} ${escHtml(r.text)}</span>
+            ${bookTagHtml(r)}
+            ${biasTagHtml(r.id)}
             ${pinTag}
             ${daysTag}
             ${phs.length ? `<span class="placed-tag">계획${phs.map(p => timeLabel(p.hour, p.min)).join('·')}</span>` : ''}
@@ -609,10 +636,12 @@ function toggleRoutineDone(id) {
     return { ...r, doneDates: [...dd] };
   });
   save('routines', routines);
+  const rr = routines.find(r => r.id === id);
+  if (rr) markBookRead(id, (rr.doneDates || []).includes(viewDate));
   renderAll();
 }
 function toggleTodoDone(id) {
-  save('todos', load('todos', []).map(t => t.id === id ? { ...t, done: !t.done } : t));
+  save('todos', load('todos', []).map(t => t.id !== id ? t : t.done ? (({ doneDate, doneTime, ...r }) => ({ ...r, done: false }))(t) : { ...t, done: true, ...todoDoneStamp() }));
   showToast('할일 완료! ✅');
   renderAll();
 }
@@ -745,12 +774,12 @@ function timeLabel(h, min) {
   return `${period}${h12}:${String(min).padStart(2, '0')}`;
 }
 function hourShort(h) { return String(h).padStart(2, '0'); }
-// 드롭 위치(마우스 x좌표)를 10분 단위로 스냅
+// 드롭 위치(마우스 x좌표)를 5분 단위로 스냅
 function computeDropMinute(e) {
   try {
     const rect = e.currentTarget.getBoundingClientRect();
     const percent = Math.min(0.999, Math.max(0, (e.clientX - rect.left) / rect.width));
-    return Math.floor(percent * 6) * 10;
+    return Math.floor(percent * 12) * 5;
   } catch { return 0; }
 }
 
@@ -766,8 +795,29 @@ function effectiveDuration(c, col) {
   return c.durationMin || 0;
 }
 
+// ── 하루 요약: PLAN 총 / DO 총 · 독서, 카테고리별 DO 시간 ──
+const hm = m => { m = Math.round(m); const h = Math.floor(m / 60), r = m % 60; return h ? `${h}시간${r ? ` ${r}분` : ''}` : `${r}분`; };
+function renderDaySummary(day) {
+  const el = document.getElementById('daySummary'); if (!el) return;
+  const routines = load('routines', []), sum = (col, f) => HOURS.reduce((a, h) => a + (day[colArrName(col)][h] || []).filter(f || (() => true)).reduce((b, c) => b + effectiveDuration(c, col), 0), 0);
+  const plan = sum('plan'), done = sum('do');
+  const isRead = c => c.t === 'r' && isReadingRoutine(routines.find(r => r.id === c.id) || { text: c.text });
+  const read = sum('do', isRead);
+  const names = getCatNames(), byCat = {};
+  HOURS.forEach(h => (day.doSlots[h] || []).forEach(c => {
+    const r = c.t === 'r' ? routines.find(x => x.id === c.id) : null;
+    const k = r ? (r.category || 'self') : c.t === 't' ? '할일' : '기타';
+    byCat[k] = (byCat[k] || 0) + effectiveDuration(c, 'do');
+  }));
+  const cats = Object.entries(byCat).filter(([, m]) => m > 0).sort((a, b) => b[1] - a[1])
+    .map(([k, m]) => { const cd = CAT_DEFS.find(c => c.key === k); return `<span style="color:${cd ? cd.color : '#6b7280'}">${escHtml(cd ? names[k] : k)} ${hm(m)}</span>`; }).join(' · ');
+  el.innerHTML = plan || done
+    ? `🧾 <span style="color:#667eea">PLAN 총 ${hm(plan)}</span> / <span style="color:#e05252">DO 총 ${hm(done)}</span> · 📚 독서 ${hm(read)}${cats ? `<div style="font-size:11px;font-weight:600;margin-top:3px">${cats}</div>` : ''}`
+    : '<span style="color:#9aa0ad;font-weight:600">🧾 오늘 PLAN·DO에 놓은 게 아직 없어</span>';
+}
 function renderTimetable() {
   const day = getDay();
+  renderDaySummary(day);
   const now = new Date();
   const isViewingToday = viewDate === plannerToday();
   const tt = document.getElementById('timetable');
@@ -842,11 +892,387 @@ function renderTimetable() {
   document.getElementById('dayMemo').value = day.memo || '';
 }
 
+// ============================================================
+// 📚 지금 읽는 책 — 비서앱 독서탭(books)과 연결
+//  · 루틴.bookId = 그 루틴에서 읽는 책,  책.readDates = 읽은 날(루틴 완료·페이지 기록 때 쌓임)
+//  · 7일 넘게 안 읽은 책은 😴로 띄워서 계속/보류/포기 중 하나로 정리
+// ============================================================
+const BOOK_SLEEP_DAYS = 7;
+const isReadingBook = b => !b.status || b.status === 'reading';
+const readingBooks = () => load('books', []).filter(isReadingBook);
+function linkedBook(r) {
+  if (!r || !r.bookId) return null;
+  const b = load('books', []).find(x => String(x.id) === String(r.bookId));
+  return b && isReadingBook(b) ? b : null;
+}
+// 독서 루틴 판단: 직접 정한 값(reading: true/false)이 먼저, 없으면 책 연결 여부·이름 속 낱말로 추측
+const isReadingRoutine = r => r.reading === false ? false : r.reading === true || !!r.bookId || /독서|읽|책|원서|자기계발서|시집|완독|필사/.test(r.text || '');
+function setReadingFlag(id, on) {
+  save('routines', load('routines', []).map(r => r.id === id ? { ...r, reading: on } : r));
+  showToast(on ? '📚 독서 루틴으로 넣었어' : '↩️ 독서 루틴에서 뺐어 (오늘의 루틴으로)');
+  renderAll();
+}
+const daysSince = d => Math.round((new Date(plannerToday() + 'T00:00:00') - new Date(d + 'T00:00:00')) / 864e5);
+function bookLastRead(b) {
+  const c = [...(b.readDates || [])];
+  if (b.startDate) c.push(b.startDate);
+  if (+b.id > 1e12) c.push(fmtDate(new Date(+b.id)));   // 책을 추가한 날
+  return c.sort().pop() || null;
+}
+function markBookRead(routineId, on) {
+  const r = load('routines', []).find(x => x.id === routineId);
+  if (!r || !r.bookId) return;
+  let revived = null;
+  save('books', load('books', []).map(b => {
+    if (String(b.id) !== String(r.bookId)) return b;
+    const s = new Set(b.readDates || []);
+    on ? s.add(viewDate) : s.delete(viewDate);
+    const n = { ...b, readDates: [...s].sort() };
+    if (on && b.status === 'planned' && b.heldAt) { n.status = 'reading'; delete n.heldAt; delete n.snoozeUntil; revived = b.title; }   // 보류했던 책을 다시 읽음 → 읽는 중으로
+    return n;
+  }));
+  if (revived) showToast(`▶️ 『${revived}』 다시 읽는 중으로 돌렸어`);
+}
+// 보류 중인 책(루틴 연결은 그대로 둠): 그 루틴을 하면 자동으로 읽는 중으로 돌아옴
+function heldBook(r) {
+  if (!r || !r.bookId) return null;
+  const b = load('books', []).find(x => String(x.id) === String(r.bookId));
+  return b && b.status === 'planned' && b.heldAt ? b : null;
+}
+function bookTagHtml(r) {
+  if (!isReadingRoutine(r)) return '';
+  const b = linkedBook(r), h = !b && heldBook(r);
+  if (h) return `<span class="book-tag empty" title="보류 중 · 이 루틴을 하면 다시 읽는 중으로 돌아와 (눌러서 다른 책 고르기)" onclick="event.stopPropagation();openBookPicker(${r.id})" ondragstart="event.stopPropagation()">⏸️ ${escHtml(h.title)}</span>`;
+  return `<span class="book-tag ${b ? '' : 'empty'}" title="${b ? escHtml(b.title) + ' (눌러서 바꾸기)' : '이 루틴에서 읽는 책 고르기'}" onclick="event.stopPropagation();openBookPicker(${r.id})" ondragstart="event.stopPropagation()">📖 ${b ? escHtml(b.title) : '책 고르기'}</span>`;
+}
+// 책 박스를 끌면 연결된 루틴을 끄는 것과 같다. 루틴이 여럿이면 오늘 예정인 것 먼저
+const bookRoutine = rs => rs.find(r => isScheduledOn(r, viewDate)) || rs[0];
+function renderBookCard() {
+  const el = document.getElementById('bookList');
+  if (!el) return;
+  const books = readingBooks(), t = plannerToday();
+  const routines = load('routines', []).filter(r => !r.paused && isReadingRoutine(r));
+  const info = b => {
+    const last = bookLastRead(b), gap = last ? daysSince(last) : 0;
+    return { gap, sleep: gap >= BOOK_SLEEP_DAYS && !(b.snoozeUntil && b.snoozeUntil > t), read: (b.readDates || []).includes(t) };
+  };
+  const picking = routines.filter(r => !linkedBook(r) && !heldBook(r)).length;
+  document.getElementById('bookCnt').textContent = `${books.length}권` + (picking ? ` · 고르는 중 ${picking}` : '');
+  if (!routines.length && !books.length) { el.innerHTML = '<div class="empty-note">독서 루틴이나 읽는 책이 아직 없어</div>'; return; }
+  // ① 독서 루틴: 고른 책 / 고르는 중. 체크·끌기는 오늘의 루틴과 똑같이
+  const rows = routines.map(r => ({ r, b: linkedBook(r), h: heldBook(r) })).map(x => ({ ...x, i: x.b ? info(x.b) : null }))
+    .sort((x, y) => (isScheduledOn(y.r, viewDate) - isScheduledOn(x.r, viewDate)) || ((!x.b) - (!y.b)) || ((y.i && y.i.sleep) - (x.i && x.i.sleep)));
+  const rowHtml = ({ r, b, h, i }) => {
+    const cc = catOf(r.category || 'self');
+    const done = (r.doneDates || []).includes(viewDate), today = isScheduledOn(r, viewDate) && !(r.skipDates || []).includes(viewDate);
+    const phs = placedHours('plan', 'r', r.id), phDos = placedHours('do', 'r', r.id);
+    const where = (phs.length ? ` · <span style="color:#667eea">계획${phs.map(x => timeLabel(x.hour, x.min)).join('·')}</span>` : '') + (phDos.length ? ` · <span style="color:#c0392b">실행${phDos.map(x => timeLabel(x.hour, x.min)).join('·')}</span>` : '');
+    let line;
+    if (b) line = `<span class="bk" onclick="event.stopPropagation();openBookPicker(${r.id})">${i.sleep ? '😴' : i.read ? '✅' : '📖'} 『${escHtml(b.title)}』</span> · ${i.read ? '오늘 읽음' : i.gap === 0 ? '오늘 추가' : `${i.gap}일째 안 읽음`}${b.total ? ` · ${b.current || 0}/${b.total}쪽` : ''}${weekGain(b) ? ` · <b style="color:#2e7d32">이번 주 +${weekGain(b)}쪽</b>` : ''}`;
+    else if (h) line = `<span class="bk held" onclick="event.stopPropagation();openBookPicker(${r.id})">⏸️ 『${escHtml(h.title)}』 보류 중</span> · 이 루틴을 하면 다시 읽는 중으로`;
+    else line = `<span class="bk picking" onclick="event.stopPropagation();openBookPicker(${r.id})">🔍 책 고르는 중 · 눌러서 고르기</span>`;
+    return `<div class="book-row ${b && i.sleep ? 'sleep' : ''} ${!b && !h ? 'pick' : ''} ${today ? '' : 'not-today'}" draggable="true" style="cursor:grab;border-left:4px solid ${cc.color}" ondragstart="dragFromList(event,'r',${r.id})">
+      <div class="bt" style="display:flex;align-items:center;gap:6px">
+        <input type="checkbox" ${done ? 'checked' : ''} onchange="toggleRoutineDone(${r.id})" onclick="event.stopPropagation()" style="width:15px;height:15px;flex-shrink:0">
+        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;${done ? 'text-decoration:line-through;color:#8a8f9c' : ''}">${routineEmoji(r)} ${escHtml(r.text)}</span>
+        ${biasTagHtml(r.id)}
+        ${today ? '' : `<span class="days-tag">${escHtml((r.days || []).join('·'))}</span>`}
+        <button onclick="event.stopPropagation();setReadingFlag(${r.id},false)" title="독서 루틴 아님 (오늘의 루틴으로 돌리기)" style="margin-left:auto;border:none;background:none;color:#b0b4bf;cursor:pointer;font-size:12px;flex-shrink:0">✕</button>
+      </div>
+      <div class="bm">${line}${where}</div>
+      ${b && i.sleep ? `<div class="bb">
+        <button onclick="bookKeep(${b.id})">계속 읽기</button>
+        <button onclick="bookHold(${b.id})">보류</button>
+        <button onclick="bookGiveUp(${b.id})" style="color:#c0392b">포기</button>
+      </div>` : ''}
+    </div>`;
+  };
+  // 카테고리별로 묶어서 (오늘의 루틴 목록과 같은 색·이름)
+  const catNames = getCatNames(), known = CAT_DEFS.map(c => c.key);
+  const routineHtml = CAT_DEFS.map(c => [c, rows.filter(x => (x.r.category || 'self') === c.key)])
+    .concat([[catOf('self'), rows.filter(x => !known.includes(x.r.category || 'self'))]])
+    .filter(([, g]) => g.length)
+    .map(([c, g]) => `<div style="font-size:11px;font-weight:800;color:${c.color};margin:8px 0 4px">${escHtml(catNames[c.key] || c.defaultName)} 독서</div>` + g.map(rowHtml).join('')).join('');
+  // ② 어느 루틴에도 안 걸린 '읽는 중' 책
+  const linked = new Set(routines.map(r => String(r.bookId)));
+  const loose = books.filter(b => !linked.has(String(b.id)));
+  const looseHtml = loose.length ? `<div style="font-size:11px;font-weight:800;color:#8a8f9c;margin:10px 0 4px">루틴 없는 책</div>` + loose.map(b => {
+    const i = info(b);
+    return `<div class="book-row ${i.sleep ? 'sleep' : ''}" style="padding:6px 8px;cursor:grab" draggable="true" ondragstart="dragFromList(event,'b',${b.id})">
+      <div class="bt" style="font-size:12px">${i.sleep ? '😴' : '📖'} 『${escHtml(b.title)}』</div>
+      <div class="bm"><span style="color:#c0392b;text-decoration:underline;cursor:pointer" onclick="openRoutinePickerForBook(${b.id})">눌러서 루틴 연결</span> · ${i.gap === 0 ? '오늘 추가' : `${i.gap}일째 안 읽음`}${b.total ? ` · ${b.current || 0}/${b.total}쪽` : ''}</div>
+      ${i.sleep ? `<div class="bb"><button onclick="bookKeep(${b.id})">계속 읽기</button><button onclick="bookHold(${b.id})">보류</button><button onclick="bookGiveUp(${b.id})" style="color:#c0392b">포기</button></div>` : ''}
+    </div>`;
+  }).join('') : '';
+  const others = load('routines', []).filter(r => !r.paused && !isReadingRoutine(r));
+  const addHtml = others.length ? `<select onchange="if(this.value)setReadingFlag(+this.value,true)" style="width:100%;margin-top:8px;padding:6px 8px;border:1.5px dashed #d6d9e3;border-radius:9px;background:#fff;color:#6b7280;font-size:12px;font-family:inherit">
+      <option value="">＋ 다른 루틴을 독서 루틴으로…</option>${others.map(r => `<option value="${r.id}">${routineEmoji(r)} ${escHtml(r.text)}</option>`).join('')}</select>` : '';
+  el.innerHTML = (routineHtml || '<div class="empty-note">이름에 읽기·독서·책·원서가 들어간 루틴이 여기 모여</div>') + looseHtml + addHtml;
+}
+function openBookPicker(routineId) {
+  const r = load('routines', []).find(x => x.id === routineId);
+  if (!r) return;
+  const cur = linkedBook(r);
+  const ov = document.createElement('div');
+  ov.id = 'bookPickerOverlay';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:90;display:flex;align-items:center;justify-content:center;padding:20px';
+  ov.onclick = e => { if (e.target === ov) ov.remove(); };
+  const books = readingBooks();
+  ov.innerHTML = `<div style="background:#fff;border-radius:16px;padding:18px;width:100%;max-width:360px;max-height:80vh;overflow:auto">
+    <div style="font-weight:800;margin-bottom:4px">📖 ${escHtml(r.text)}</div>
+    <div style="font-size:12px;color:#6b7280;margin-bottom:12px">이 루틴에서 지금 읽는 책을 골라 줘</div>
+    ${books.length ? books.map(b => `<button class="book-pick ${cur && cur.id === b.id ? 'on' : ''}" onclick="linkRoutineBook(${r.id},${b.id})">${escHtml(b.title)}${b.total ? ` <span style="color:#9aa0ad;font-size:11px">${b.current || 0}/${b.total}쪽</span>` : ''}</button>`).join('')
+      : '<div class="empty-note">읽는 중인 책이 없어. 비서앱 독서탭에서 먼저 추가해 줘</div>'}
+    <button class="book-pick" style="color:#9aa0ad" onclick="linkRoutineBook(${r.id},null)">연결 안 함</button>
+  </div>`;
+  document.body.appendChild(ov);
+}
+// 책 카드에서 '연결된 루틴 없음'을 누르면: 이 책을 읽을 루틴 고르기 (독서 루틴 먼저)
+function openRoutinePickerForBook(bookId) {
+  const b = load('books', []).find(x => x.id === bookId); if (!b) return;
+  const rs = load('routines', []).filter(r => !r.paused).sort((x, y) => isReadingRoutine(y) - isReadingRoutine(x));
+  const ov = document.createElement('div');
+  ov.id = 'bookPickerOverlay';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:90;display:flex;align-items:center;justify-content:center;padding:20px';
+  ov.onclick = e => { if (e.target === ov) ov.remove(); };
+  ov.onclick = e => { if (e.target === ov) { ov.remove(); window._pendingBookDrop = null; } };
+  ov.innerHTML = `<div style="background:#fff;border-radius:16px;padding:18px;width:100%;max-width:360px;max-height:80vh;overflow:auto">
+    <div style="font-weight:800;margin-bottom:4px">📖 ${escHtml(b.title)}</div>
+    <div style="font-size:12px;color:#6b7280;margin-bottom:12px">이 책은 어느 루틴에서 읽어? (그 루틴에 원래 있던 책은 바뀌어)</div>
+    ${rs.map(r => { const cur = linkedBook(r); return `<button class="book-pick" onclick="linkRoutineBook(${r.id},${b.id})">${routineEmoji(r)} ${escHtml(r.text)}${cur ? ` <span style="color:#9aa0ad;font-size:11px">지금: ${escHtml(cur.title)}</span>` : ''}</button>`; }).join('')}
+  </div>`;
+  document.body.appendChild(ov);
+}
+// ⏱️ DO에 놓은 칩의 실제 걸린 시간 묻기 (5분 단위) → 막대 길이·비서앱 소요시간 통계에 반영
+function askDuration(hour, idx, after) {
+  const c = (getDay().doSlots[hour] || [])[idx];
+  if (!c) { if (after) after(); return; }
+  const r = c.t === 'r' ? load('routines', []).find(x => x.id === c.id) : null;
+  const name = r ? `${routineEmoji(r)} ${r.text}` : c.t === 't' ? ((load('todos', []).find(x => x.id === c.id) || {}).text || c.text) : c.text;
+  const def = c.durationMin || (r && r.durationMin) || 30;
+  const old = document.getElementById('durOverlay'); if (old) old.remove();
+  const ov = document.createElement('div');
+  ov.id = 'durOverlay';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:94;display:flex;align-items:center;justify-content:center;padding:20px';
+  const close = () => { ov.remove(); if (after) after(); };
+  ov.onclick = e => { if (e.target === ov) close(); };
+  const quick = [5, 10, 15, 20, 30, 40, 50, 60, 90];
+  ov.innerHTML = `<div style="background:#fff;border-radius:16px;padding:18px;width:100%;max-width:330px">
+    <div style="font-weight:800;margin-bottom:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">⏱️ ${escHtml(name || '')}</div>
+    <div style="font-size:12px;color:#6b7280;margin-bottom:10px">${timeLabel(hour, c.min || 0)}부터 몇 분 했어? (5분 단위)${r && durBiasMap()[r.id] ? `<br><span style="color:#e65100">⚠️ 보통 계획보다 ${Math.abs(durBiasMap()[r.id].avg)}분 ${durBiasMap()[r.id].avg > 0 ? '더' : '덜'} 걸려</span>` : ''}</div>
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
+      <button id="durMinus" style="width:40px;height:44px;border:1.5px solid #e2e4ec;background:#fff;border-radius:10px;font-size:20px;cursor:pointer">−</button>
+      <input id="durInput" type="number" inputmode="numeric" min="5" step="5" value="${def}"
+        style="flex:1;min-width:0;padding:9px;border:1.5px solid #e2e4ec;border-radius:10px;font-size:22px;font-weight:800;text-align:center;font-family:inherit">
+      <button id="durPlus" style="width:40px;height:44px;border:1.5px solid #e2e4ec;background:#fff;border-radius:10px;font-size:20px;cursor:pointer">＋</button>
+      <span style="font-size:13px;color:#6b7280">분</span>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px">${quick.map(m => `<button data-m="${m}" style="flex:1 0 17%;border:1px solid #e2e4ec;background:#f8f9fc;border-radius:8px;padding:6px 0;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit">${m}</button>`).join('')}</div>
+    <div style="display:flex;gap:6px">
+      <button id="durSkip" style="flex:1;border:1.5px solid #e2e4ec;background:#fff;border-radius:10px;padding:10px;font-weight:700;cursor:pointer;font-family:inherit">그대로</button>
+      <button id="durSave" style="flex:2;border:none;background:#e05252;color:#fff;border-radius:10px;padding:10px;font-weight:800;cursor:pointer;font-family:inherit">적용</button>
+    </div>
+  </div>`;
+  document.body.appendChild(ov);
+  const inp = document.getElementById('durInput');
+  const snap = v => Math.max(5, Math.round((+v || 0) / 5) * 5);
+  const apply = v => {
+    const m = snap(v), d = getDay(), cc = (d.doSlots[hour] || [])[idx];
+    if (cc) { cc.durationMin = m; if (cc.t === 'r') logRoutineDuration(cc, hour); saveDay(d); }
+    showToast(`⏱️ ${m}분으로 맞췄어`);
+    renderTimetable(); close();
+  };
+  document.getElementById('durMinus').onclick = () => { inp.value = Math.max(5, snap(inp.value) - 5); };
+  document.getElementById('durPlus').onclick = () => { inp.value = snap(inp.value) + 5; };
+  ov.querySelectorAll('[data-m]').forEach(b => b.onclick = () => apply(b.dataset.m));
+  document.getElementById('durSkip').onclick = close;
+  document.getElementById('durSave').onclick = () => apply(inp.value);
+  inp.onkeydown = e => { if (e.key === 'Enter') apply(inp.value); };
+  setTimeout(() => { inp.focus(); inp.select(); }, 50);
+}
+// DO에 놓은 독서 루틴 → "지금 몇 쪽까지?" 창. 넣으면 비서앱 독서탭 쪽수(current)도 같이 바뀜
+function askBookPage(routineId) {
+  const r = load('routines', []).find(x => x.id === routineId);
+  const b = linkedBook(r);
+  if (!b) return;
+  const old = document.getElementById('bookPageOverlay'); if (old) old.remove();
+  const ov = document.createElement('div');
+  ov.id = 'bookPageOverlay';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:95;display:flex;align-items:center;justify-content:center;padding:20px';
+  ov.onclick = e => { if (e.target === ov) ov.remove(); };
+  ov.innerHTML = `<div style="background:#fff;border-radius:16px;padding:18px;width:100%;max-width:320px">
+    <div style="font-weight:800;margin-bottom:2px">📖 『${escHtml(b.title)}』</div>
+    <div style="font-size:12px;color:#6b7280;margin-bottom:12px">지금 몇 쪽까지 읽었어?${b.total ? ` (전체 ${b.total}쪽)` : ''}</div>
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
+      <input id="bookPageInput" type="number" inputmode="numeric" min="0" ${b.total ? `max="${b.total}"` : ''} value="${b.current || ''}" placeholder="쪽"
+        style="flex:1;padding:10px 12px;border:1.5px solid #e2e4ec;border-radius:10px;font-size:20px;font-weight:800;font-family:inherit;text-align:center">
+      <span style="font-size:13px;color:#6b7280">쪽</span>
+    </div>
+    <div style="font-size:11px;color:#9aa0ad;margin-bottom:10px">지난 기록: ${b.current || 0}쪽</div>
+    <div style="display:flex;gap:6px">
+      <button onclick="document.getElementById('bookPageOverlay').remove()" style="flex:1;border:1.5px solid #e2e4ec;background:#fff;border-radius:10px;padding:10px;font-weight:700;cursor:pointer;font-family:inherit">나중에</button>
+      <button onclick="saveBookPage(${b.id})" style="flex:2;border:none;background:#667eea;color:#fff;border-radius:10px;padding:10px;font-weight:800;cursor:pointer;font-family:inherit">저장</button>
+    </div>
+  </div>`;
+  document.body.appendChild(ov);
+  const inp = document.getElementById('bookPageInput');
+  inp.onkeydown = e => { if (e.key === 'Enter') saveBookPage(b.id); };
+  setTimeout(() => { inp.focus(); inp.select(); }, 50);
+}
+function saveBookPage(bookId) {
+  const v = parseInt(document.getElementById('bookPageInput').value);
+  if (isNaN(v) || v < 0) { showToast('쪽수를 숫자로 넣어 줘'); return; }
+  let msg = '', done = false;
+  save('books', load('books', []).map(b => {
+    if (b.id !== bookId) return b;
+    const cur = b.total ? Math.min(v, b.total) : v, gain = cur - (b.current || 0);
+    done = !!(b.total && cur >= b.total);
+    msg = `📖 ${cur}쪽 저장${gain > 0 ? ` (+${gain}쪽)` : ''}`;
+    const pg = { ...(b.pageGain || {}) }; if (gain) pg[viewDate] = (pg[viewDate] || 0) + gain;   // 날짜별 늘어난 쪽 (주간 합계·노션 리포트용)
+    return { ...b, current: cur, pageGain: pg, readDates: [...new Set([...(b.readDates || []), viewDate])].sort() };
+  }));
+  document.getElementById('bookPageOverlay').remove();
+  renderAll();
+  if (done) openCompleteBook(bookId); else showToast(msg);
+}
+// 🏆 완독: 비서앱 독서탭과 똑같이 별점·한줄평 받고 명예의 전당(hallOfFame)으로
+let _cbStar = 0;
+function openCompleteBook(bookId) {
+  const b = load('books', []).find(x => x.id === bookId); if (!b) return;
+  _cbStar = 0;
+  const ov = document.createElement('div');
+  ov.id = 'completeBookOverlayP';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:96;display:flex;align-items:center;justify-content:center;padding:20px';
+  ov.innerHTML = `<div style="background:#fff;border-radius:16px;padding:20px;width:100%;max-width:340px;text-align:center">
+    <div style="font-size:34px">🎉</div>
+    <div style="font-weight:800;font-size:16px;margin:4px 0 2px">『${escHtml(b.title)}』 완독!</div>
+    <div style="font-size:12px;color:#6b7280;margin-bottom:10px">별점과 한 줄 평을 남기면 명예의 전당에 올라가</div>
+    <div id="cbStars" style="margin-bottom:10px"></div>
+    <textarea id="cbReview" lang="ko" placeholder="한 줄 평 (선택)" style="width:100%;box-sizing:border-box;min-height:64px;padding:10px;border:1.5px solid #e2e4ec;border-radius:10px;font-family:inherit;font-size:13px;margin-bottom:12px"></textarea>
+    <div style="display:flex;gap:6px">
+      <button onclick="document.getElementById('completeBookOverlayP').remove();showToast('완독 기록은 나중에 비서앱 독서탭에서 남겨도 돼')" style="flex:1;border:1.5px solid #e2e4ec;background:#fff;border-radius:10px;padding:10px;font-weight:700;cursor:pointer;font-family:inherit">나중에</button>
+      <button onclick="confirmCompleteBookP(${b.id})" style="flex:2;border:none;background:#e0b100;color:#fff;border-radius:10px;padding:10px;font-weight:800;cursor:pointer;font-family:inherit">🏆 명예의 전당 올리기</button>
+    </div>
+  </div>`;
+  document.body.appendChild(ov);
+  renderCbStars();
+}
+function renderCbStars() {
+  document.getElementById('cbStars').innerHTML = [1,2,3,4,5].map(i => `<span onclick="_cbStar=${i};renderCbStars()" style="font-size:30px;cursor:pointer;color:#e0b100">${i <= _cbStar ? '★' : '☆'}</span>`).join('');
+}
+function confirmCompleteBookP(bookId) {
+  const b = load('books', []).find(x => x.id === bookId); if (!b) return;
+  const review = document.getElementById('cbReview').value.trim();
+  const hall = load('hallOfFame', []);
+  hall.unshift({ ...b, completedAt: plannerToday(), star: _cbStar, review });
+  save('hallOfFame', hall);
+  save('books', load('books', []).filter(x => x.id !== bookId));
+  document.getElementById('completeBookOverlayP').remove();
+  showToast('🏆 명예의 전당에 올랐어! 루틴에 다음 책을 골라 줘');
+  renderAll();
+}
+// 이번 주(월~일, 플래너 기준) 늘어난 쪽
+function weekGain(b) {
+  const t = new Date(plannerToday() + 'T00:00:00'), mon = new Date(t); mon.setDate(t.getDate() - ((t.getDay() + 6) % 7));
+  const m = fmtDate(mon);
+  return Object.entries(b.pageGain || {}).reduce((a, [d, g]) => d >= m && d <= plannerToday() ? a + (+g || 0) : a, 0);
+}
+// 끌어 놓기와 똑같이 루틴을 시간표 한 칸에 놓기 (분 단위 위치 유지)
+function placeRoutineAt(routineId, col, hour, min) {
+  dropOnSlot({ preventDefault() {}, currentTarget: { classList: { remove() {} }, getBoundingClientRect: () => ({ left: 0, width: 60 }) }, clientX: (min || 0) + 1,
+    dataTransfer: { getData: () => JSON.stringify({ src: 'list', type: 'r', id: routineId }) } }, col, hour);
+}
+function linkRoutineBook(routineId, bookId) {
+  save('routines', load('routines', []).map(r => {
+    if (r.id !== routineId) return r;
+    const n = { ...r }; if (bookId) { n.bookId = bookId; if (n.reading === false) delete n.reading; } else delete n.bookId; return n;
+  }));
+  const ov = document.getElementById('bookPickerOverlay'); if (ov) ov.remove();
+  renderAll();
+  const pd = window._pendingBookDrop; window._pendingBookDrop = null;
+  if (pd && bookId && pd.bookId === bookId) placeRoutineAt(routineId, pd.col, pd.hour, pd.min);
+}
+function bookKeep(id) {   // 계속 읽기: 일주일 동안 😴 알림 끄기
+  const d = new Date(plannerToday() + 'T00:00:00'); d.setDate(d.getDate() + BOOK_SLEEP_DAYS);
+  save('books', load('books', []).map(b => b.id === id ? { ...b, snoozeUntil: fmtDate(d) } : b));
+  showToast('📖 계속 읽기! 일주일 뒤에 다시 확인할게'); renderAll();
+}
+function bookHold(id) {   // 보류: 비서앱 독서예정으로 돌림, 연결된 루틴은 책을 다시 고르게
+  const b = load('books', []).find(x => x.id === id); if (!b) return;
+  if (!confirm(`『${b.title}』을 보류할까?\n비서앱 독서탭의 '읽을 예정'으로 옮겨져.\n연결된 루틴을 다시 하면 자동으로 읽는 중으로 돌아와.`)) return;
+  save('books', load('books', []).map(x => x.id === id ? { ...x, status: 'planned', heldAt: plannerToday() } : x));
+  showToast('⏸️ 보류했어 · 연결된 루틴을 다시 하면 읽는 중으로 돌아와'); renderAll();
+}
+function bookGiveUp(id) {   // 포기: 비서앱과 같은 '읽다 만 책장'으로
+  const b = load('books', []).find(x => x.id === id); if (!b) return;
+  if (!confirm(`『${b.title}』을 읽다 만 책장에 넣을까?\n비서앱 독서탭에서 언제든 다시 꺼낼 수 있어.`)) return;
+  const shelf = load('giveUpShelf', []); shelf.unshift({ ...b, gaveUpAt: plannerToday() }); save('giveUpShelf', shelf);
+  save('books', load('books', []).filter(x => x.id !== id));
+  showToast('📚 책장에 넣었어 · 루틴에 다음 책을 골라 줘'); renderAll();
+}
+
+// 루틴 이모지: 비서앱에서 고른 것, 없으면 이름으로 자동 (비서앱 getRoutineEmoji와 같은 규칙)
+function getRoutineEmoji(text) {
+  const t = String(text || '').toLowerCase();
+  const map = [
+    [['기상','일어나','아침에 일어','굿모닝'], '🌅'],
+    [['취침','잠자리','잠들','수면','자기 전'], '😴'],
+    [['샤워','씻','세수','목욕','반신욕'], '🚿'],
+    [['양치','치실','칫솔'], '🪥'],
+    [['피부','팩','선크림','스킨','로션','마사지'], '🧴'],
+    [['체중','몸무게','인바디'], '⚖️'],
+    [['단식','공복'], '⏳'],
+    [['물 ','물마','아침물','수분','음료','레몬 물','레몬물'], '💧'],
+    [['운동','헬스','gym','트레이닝','근력'], '🏋️'],
+    [['요가','필라테스'], '🧘'],
+    [['스트레칭','스트래칭','폼롤러'], '🤸'],
+    [['달리기','러닝','조깅'], '🏃'],
+    [['산책','걷기','걷','만보'], '🚶'],
+    [['필사'], '🖋️'],
+    [['합평'], '🗣️'],
+    [['습작','글쓰기','소설','글 쓰','원고','퇴고','등단','신춘'], '✍️'],
+    [['시 ','시집','시 읽'], '🪶'],
+    [['독서','책 읽','읽기','책읽','완독','자기계발서'], '📚'],
+    [['명상','마음챙김','호흡','심호흡'], '🧠'],
+    [['일기','저널','다이어리','회고','반성'], '📔'],
+    [['영어','스피킹','원서','단어'], '🔤'],
+    [['수업','학교','교재','채점','수행평가','학생','출근'], '🏫'],
+    [['공부','학습','스터디'], '📖'],
+    [['하리','딸','아이','육아','숙제','등원','하원','책 읽어'], '👧'],
+    [['청소','정리','치우','설거지'], '🧹'],
+    [['빨래','세탁'], '🧺'],
+    [['장보','마트'], '🛒'],
+    [['요리','도시락'], '🍳'],
+    [['식사','밥','점심','저녁','아침밥','식단'], '🍽️'],
+    [['비타민','영양제','약 먹','오메가','유산균'], '💊'],
+    [['스쿼트','푸쉬업','플랭크','복근'], '💪'],
+    [['투자','주식','부동산','경제','매매'], '📈'],
+    [['감사','긍정','기도'], '🙏'],
+    [['음악','피아노','기타','노래'], '🎵'],
+    [['커피','카페인'], '☕'],
+    [['잠','자기'], '😴'],
+    [['계획','플래너','스케줄','우선순위'], '📋'],
+    [['냉수','냉탕','냉족욕'], '🧊'],
+    [['스마트폰','핸드폰','노스크린','폰 없이','디지털'], '📵'],
+    [['친구','가족','연락','남편','부모님'], '💌'],
+    [['저축','가계부','지출','돈'], '💰'],
+    [['등산','하이킹'], '⛰️'],
+    [['자전거','사이클'], '🚴'],
+    [['수영'], '🏊'],
+  ];
+  for (const [keys, emoji] of map) {
+    if (keys.some(k => t.includes(k))) return emoji;
+  }
+  return '✅';
+}
+const routineEmoji = r => (r && r.emoji) || getRoutineEmoji(r && r.text);
+
 function renderChip(c, idx, hour, routines, todos, col, pos) {
-  let text = c.text, done = false, color = '#888', bg = '#f0f1f7', isPinned = false;
+  let text = c.text, done = false, color = '#888', bg = '#f0f1f7', isPinned = false, emoji = '';
   if (c.t === 'r') {
     const r = routines.find(x => x.id === c.id);
-    if (r) { text = r.text; done = (r.doneDates || []).includes(viewDate); isPinned = !!r.startTime; }
+    if (r) { text = r.text; done = (r.doneDates || []).includes(viewDate); isPinned = !!r.startTime; const bk = linkedBook(r) || heldBook(r); if (bk) text += ` 『${bk.title}』`; }
+    emoji = routineEmoji(r || { text: c.text });
     const cat = catOf(c.cat);
     color = cat.color; bg = cat.light;
   } else if (c.t === 't') {
@@ -859,8 +1285,8 @@ function renderChip(c, idx, hour, routines, todos, col, pos) {
   const minHtml = c.min ? `<span class="chip-min">:${String(c.min).padStart(2, '0')}</span>` : '';
   const memoHtml = c.memo ? `<span class="memo-mark">📝</span>` : '';
   // 마우스를 올리면 바로 메모가 뜨도록 (커스텀 툴팁 — 브라우저 기본 title은 뜨는 데 시간이 걸려서 대신 사용)
-  const hoverAttrs = c.memo ? ` onmouseenter="showChipTooltip(event,'${col}',${hour},${idx})" onmouseleave="hideChipTooltip()"` : '';
-  // 실제 드롭한 분(min) 위치에 맞춰 왼쪽 좌표를 계산 (10분=1/6칸)
+  const hoverAttrs = c.memo ? ` onmouseenter="showChipTooltip(event,'${col}',${hour},${idx})" onmouseleave="hideChipTooltip()"` : ` title="${escHtml(text)}"`;
+  // 실제 드롭한 분(min) 위치에 맞춰 왼쪽 좌표를 계산 (5분=1/12칸)
   const leftPct = ((c.min || 0) / 60) * 100;
   const topPx = 3 + pos * 24;
   const clickAttrs = `onclick="openChipMenu(event,'${col}',${hour},${idx})" ondragstart="dragFromSlot(event,'${col}',${hour},${idx})"`;
@@ -874,8 +1300,8 @@ function renderChip(c, idx, hour, routines, todos, col, pos) {
     const resizeHandle = `<div class="resize-handle" onmousedown="startResize(event,'${col}',${hour},${idx})" onclick="event.stopPropagation()" title="끌어서 실제 걸린 시간 조절"></div>`;
     return `<span class="chip chip-block ${done ? 'done' : ''}" style="left:${leftPct.toFixed(3)}%;width:${widthPct.toFixed(3)}%;top:${topPx}px;background:${bg};border-color:${color}" draggable="true"${hoverAttrs}
       ${clickAttrs}>
-      ${minHtml}
-      <span class="chip-text">${escHtml(text)}</span>
+      ${minHtml}${c.late ? '<span title="계획보다 늦어서 체크 안 됨">⏰</span>' : (done && c.t === 'r') ? '<span title="완료됨 (비서앱 루틴에도 체크)" style="color:#16a34a;font-weight:900;flex-shrink:0">✓</span>' : ''}
+      ${emoji ? `<span class="chip-emoji">${emoji}</span>` : ''}<span class="chip-text">${escHtml(text)}</span>
       ${memoHtml}
       ${removeBtn}
       ${resizeHandle}
@@ -891,7 +1317,7 @@ function renderChip(c, idx, hour, routines, todos, col, pos) {
   return barHtml + `<span class="chip ${done ? 'done' : ''}" style="left:${leftPct.toFixed(3)}%;top:${topPx}px;background:${bg};border-color:${color}40" draggable="true"${hoverAttrs}
     ${clickAttrs}>
     ${pinHtml}${minHtml}
-    <span class="chip-text">${escHtml(text)}</span>
+    ${emoji ? `<span class="chip-emoji">${emoji}</span>` : ''}<span class="chip-text">${escHtml(text)}</span>
     ${memoHtml}
     ${removeBtn}
   </span>`;
@@ -950,6 +1376,7 @@ function openChipMenu(e, col, hour, idx) {
     <div class="chip-menu-row">
       <button class="chip-menu-save">💾 메모 저장</button>
       ${showPin ? `<button class="chip-menu-pin ${isPinned ? 'on' : ''}">📌 ${isPinned ? '고정됨 (눌러서 해제)' : '이 요일·시각에 고정'}</button>` : ''}
+      ${r ? `<button class="chip-menu-book" onclick="closeChipMenu();openBookPicker(${r.id})">📖 ${linkedBook(r) ? '책 바꾸기' : '책 연결'}</button>` : ''}
     </div>`;
   document.body.appendChild(menu);
   openChipMenuEl = menu;
@@ -1191,6 +1618,38 @@ function onResizeEnd() {
 }
 
 // DO에서 조절한 실제 소요시간을 routineLog에 기록 (비서앱 "⏱️ 소요시간 통계"와 공유)
+// ⚠️ 계획보다 늘 더/덜 걸리는 루틴: 최근 30일 중 PLAN·DO 둘 다 있는 날(3일 이상)의 (DO−PLAN) 평균, 10분 이상 차이 날 때만
+let _biasCache = { raw: null, map: {} };
+function durBiasMap() {
+  const raw = localStorage.getItem('plannerData') || '{}';
+  if (_biasCache.raw === raw) return _biasCache.map;
+  let all = {}; try { all = JSON.parse(raw) || {}; } catch (e) {}
+  const diffs = {};
+  Object.keys(all).sort().slice(-30).forEach(d => {
+    const day = all[d] || {}, pl = {}, dn = {};
+    Object.values(day.slots || {}).forEach(a => (a || []).forEach(c => { if (c.t === 'r' && +c.durationMin > 0) pl[c.id] = (pl[c.id] || 0) + +c.durationMin; }));
+    Object.values(day.doSlots || {}).forEach(a => (a || []).forEach(c => { if (c.t === 'r') dn[c.id] = (dn[c.id] || 0) + effectiveDuration(c, 'do'); }));
+    Object.keys(pl).forEach(id => { if (dn[id]) (diffs[id] = diffs[id] || []).push(dn[id] - pl[id]); });
+  });
+  const map = {};
+  Object.entries(diffs).forEach(([id, xs]) => {
+    if (xs.length < 3) return;
+    const avg = Math.round(xs.reduce((a, b) => a + b, 0) / xs.length / 5) * 5;
+    if (Math.abs(avg) >= 10) map[id] = { avg, n: xs.length };
+  });
+  _biasCache = { raw, map };
+  return map;
+}
+function biasTagHtml(id) {
+  const b = durBiasMap()[id]; if (!b) return '';
+  const msg = `보통 계획보다 ${Math.abs(b.avg)}분 ${b.avg > 0 ? '더' : '덜'} 걸림 (최근 ${b.n}일 기준)`;
+  return `<span class="bias-tag" title="${msg}" style="flex-shrink:0;font-size:10px;font-weight:700;padding:1px 5px;border-radius:6px;background:${b.avg > 0 ? '#fff3e0;color:#e65100' : '#e3f2fd;color:#1565c0'}">⚠️${b.avg > 0 ? '+' : '−'}${Math.abs(b.avg)}분</span>`;
+}
+// 루틴의 '보통 몇 분': DO에서 기록한 실제 시간(routineLog) 최근 10번 평균, 5분 단위
+function avgRoutineMin(routineId) {
+  const xs = load('routineLog', []).filter(e => e.routineId === routineId && +e.durationMin > 0).slice(-10).map(e => +e.durationMin);
+  return xs.length ? Math.max(5, Math.round(xs.reduce((a, b) => a + b, 0) / xs.length / 5) * 5) : 0;
+}
 function logRoutineDuration(chip, hour) {
   const r = load('routines', []).find(x => x.id === chip.id);
   const log = load('routineLog', []);
@@ -1215,8 +1674,9 @@ function markChipDone(chip) {
     const routines = load('routines', []).map(r =>
       r.id === chip.id && !(r.doneDates || []).includes(viewDate) ? { ...r, doneDates: [...(r.doneDates || []), viewDate] } : r);
     save('routines', routines);
+    markBookRead(chip.id, true);
   } else if (chip.t === 't') {
-    save('todos', load('todos', []).map(t => t.id === chip.id ? { ...t, done: true } : t));
+    save('todos', load('todos', []).map(t => t.id === chip.id ? (t.done ? t : { ...t, done: true, ...todoDoneStamp() }) : t));
   } else {
     chip.done = true;
   }
@@ -1227,15 +1687,54 @@ function unmarkChipDone(chip) {
     const routines = load('routines', []).map(r =>
       r.id === chip.id ? { ...r, doneDates: (r.doneDates || []).filter(d => d !== viewDate) } : r);
     save('routines', routines);
+    markBookRead(chip.id, false);
   } else if (chip.t === 't') {
     save('todos', load('todos', []).map(t => t.id === chip.id ? { ...t, done: false } : t));
   }
+}
+// ── 기상·취침: DO 시각이 계획보다 늦으면 완료 안 됨 + 오늘기록(수면)에 자동 입력 ──
+// 수면 기록 규칙(비서앱 건강탭과 같음): 그날 밤 취침 = sleepLog[그날].bed, 그날 아침 기상 = sleepLog[그날].wake
+const hhmm = (h, m) => `${String(h).padStart(2, '0')}:${String(m || 0).padStart(2, '0')}`;
+const dayOrder = t => { const [h, m] = String(t).split(':').map(Number); return HOURS.indexOf(h) * 60 + (m || 0); }; // 새벽 0~2시는 밤 11시 뒤로
+function sleepKind(chip) {
+  if (chip.t !== 'r') return null;
+  const r = load('routines', []).find(x => x.id === chip.id);
+  const txt = (r ? r.text : chip.text) || '';
+  return /기상/.test(txt) ? 'wake' : /취침/.test(txt) ? 'bed' : null;
+}
+function planTimeOf(chipId, day) {
+  let best = null;
+  HOURS.forEach(h => (day.slots[h] || []).forEach(c => {
+    if (c.t === 'r' && c.id === chipId) { const t = hhmm(h, c.min); if (best === null || dayOrder(t) < dayOrder(best)) best = t; }
+  }));
+  if (best) return best;
+  const r = load('routines', []).find(x => x.id === chipId);
+  return r && /^\d{1,2}:\d{2}$/.test(r.startTime || '') ? r.startTime.padStart(5, '0') : null;
+}
+function applySleepRule(chip, hour, day) {
+  const kind = sleepKind(chip);
+  if (!kind) return false;
+  const t = hhmm(hour, chip.min), plan = planTimeOf(chip.id, day);
+  chip.late = !!(plan && dayOrder(t) > dayOrder(plan));
+  if (chip.late) unmarkChipDone(chip); else markChipDone(chip);
+  const sl = load('sleepLog', {});
+  sl[viewDate] = { ...(sl[viewDate] || {}), [kind]: t, [kind + 'Late']: chip.late };   // wakeLate/bedLate: 주식앱 '연속 늦잠' 뉴스용
+  if (kind === 'wake') stampSleep(sl, viewDate, prevDateOf(viewDate));
+  else { const nx = new Date(viewDate + 'T00:00:00'); nx.setDate(nx.getDate() + 1); stampSleep(sl, fmtDate(nx), viewDate); }
+  save('sleepLog', sl);
+  const what = kind === 'wake' ? `🌅 기상 ${t} → 오늘기록에 입력` : `🌙 취침 ${t} → 내일 오늘기록 '전날 취침'에 입력`;
+  showToast(chip.late ? `⏰ 계획(${plan})보다 늦어서 체크 안 됨 · ${what}` : `✅ ${what}`);
+  return true;
 }
 function removeChip(col, hour, idx) {
   const day = getDay();
   const arr = day[colArrName(col)];
   const chip = (arr[hour] || [])[idx];
-  if (chip && col === 'do') unmarkChipDone(chip);
+  if (chip && col === 'do') {
+    unmarkChipDone(chip);
+    const kind = sleepKind(chip), sl = load('sleepLog', {});
+    if (kind && sl[viewDate] && sl[viewDate][kind] === hhmm(hour, chip.min)) { const e = { ...sl[viewDate], [kind]: '' }; delete e[kind + 'Late']; sl[viewDate] = e; save('sleepLog', sl); }
+  }
   (arr[hour] || []).splice(idx, 1);
   saveDay(day);
   renderAll();
@@ -1263,6 +1762,7 @@ function inlineAdd(btn, hour, col) {
       day[arrName][hour].push(newChip);
       saveDay(day);
       renderTimetable();
+      if (col === 'do') askDuration(hour, day[arrName][hour].length - 1);   // DO에 직접 쓴 것도 몇 분 했는지
     } else if (e.key === 'Escape') inp.remove();
   };
   inp.onblur = () => inp.remove();
@@ -1282,12 +1782,22 @@ function dragOver(e) { e.preventDefault(); e.currentTarget.classList.add('drag-o
 function dragLeave(e) { e.currentTarget.classList.remove('drag-over'); }
 
 // col: 놓는 곳이 PLAN인지 DO인지 ('plan'|'do')
+// 화면 그리기 중 오류가 나도 다음 단계(시간 묻기 등)는 계속되게 + 오류를 화면에 보여 줌
+function safeRender() { try { renderAll(); } catch (err) { console.error(err); showToast('⚠️ 화면 오류: ' + (err && err.message || err)); } }
+window.addEventListener('error', e => { try { showToast('⚠️ 오류: ' + e.message + (e.lineno ? ` (${e.lineno}줄)` : '')); } catch (x) {} });
 function dropOnSlot(e, col, hour) {
   e.preventDefault();
   e.currentTarget.classList.remove('drag-over');
   let data;
   try { data = JSON.parse(e.dataTransfer.getData('text/plain')); } catch { return; }
   const min = computeDropMinute(e);
+  // 루틴 없는 책을 끌어 놓음 → 어느 루틴으로 읽었는지 고르면 그 루틴을 이 자리에 놓음
+  if (data.src === 'list' && data.type === 'b') {
+    window._pendingBookDrop = { bookId: data.id, col, hour, min };
+    openRoutinePickerForBook(data.id);
+    showToast('📖 이 책은 연결된 루틴이 없어. 어느 루틴으로 읽었는지 골라 줘');
+    return;
+  }
   const day = getDay();
   const arrName = colArrName(col);
   let chip = null;
@@ -1310,7 +1820,7 @@ function dropOnSlot(e, col, hour) {
       // 루틴은 하루에 여러 번 할 수 있으므로(예: 수학공부 오전+오후) 중복 없이 항상 새로 추가
       const r = load('routines', []).find(x => x.id === data.id);
       if (!r) return;
-      chip = { t: 'r', id: r.id, text: r.text, cat: r.category || 'self', durationMin: r.durationMin || (col === 'do' ? 40 : 10) };
+      chip = { t: 'r', id: r.id, text: r.text, cat: r.category || 'self', durationMin: avgRoutineMin(r.id) || r.durationMin || (col === 'do' ? 40 : 10) };
     } else {
       // 할일은 기존처럼: 같은 칸 안에 이미 배치돼 있으면 옮기기 (중복 방지, 다른 칸엔 영향 없음)
       const arr = day[arrName];
@@ -1328,11 +1838,18 @@ function dropOnSlot(e, col, hour) {
   }
   if (!chip) return;
   chip.min = min;
-  if (col === 'do') markChipDone(chip); // DO에 놓이면 곧 실제로 한 것 → 자동 완료 처리
+  if (col === 'do' && !applySleepRule(chip, hour, day)) markChipDone(chip); // DO에 놓이면 곧 실제로 한 것 → 자동 완료 처리 (기상·취침은 계획 시각 규칙)
   if (!day[arrName][hour]) day[arrName][hour] = [];
   day[arrName][hour].push(chip);
   saveDay(day);
-  renderAll();
+  safeRender();
+  // 책 연결 루틴을 DO로 가져오면(DO 안에서 옮기기는 제외) 지금 읽은 쪽 묻기
+  // 목록·PLAN에서 DO로 가져오면 "몇 분 했어?" → 길이 맞춤, 그다음 책 연결 루틴이면 쪽수
+  if (col === 'do' && !(data.src === 'slot' && data.col === 'do')) {
+    const idx = day[arrName][hour].length - 1;
+    const after = () => { if (chip.t === 'r') askBookPage(chip.id); };
+    if (sleepKind(chip)) after(); else askDuration(hour, idx, after);
+  }
 }
 
 // ============================================================
@@ -1345,28 +1862,70 @@ const CEO_DEFS = [
 ];
 function getCeoDay() {
   const all = load('ceoDaily', {});
-  return all[viewDate] || { C: [], E: [], O: [], C_done: [], E_done: [], O_done: [] };
+  return normCeo(all[viewDate] || { C: [], E: [], O: [] });
 }
 function saveCeoDay(d) {
   const all = load('ceoDaily', {});
   all[viewDate] = d;
   save('ceoDaily', all);
 }
+// CEO 항목 ↔ 루틴·할일 연결 (이름으로 맞춤): 그 루틴(그날)이나 할일을 끝내면 CEO 체크도 자동으로 켬
+// 플래너에서 끌어 넣은 형식 "🏋️ 근력 25분", "✍️ 소설 읽기 『모래의 여자』"과 그냥 루틴·할일 이름 모두 인식
+function ceoItemCore(s) { return String(s || '').trim().replace(/\s*『[^』]*』$/, '').replace(/^[^\s0-9A-Za-z가-힣\[\(]+\s+/, '').trim(); }
+function ceoItemDone(item, date) {
+  const core = ceoItemCore(item), raw = String(item || '').trim();
+  if (load('routines', []).some(r => (r.text === core || r.text === raw) && (r.doneDates || []).includes(date))) return true;
+  return load('todos', []).some(t => t.done && (t.text === core || t.text === raw) && todoDoneOn(t, date));
+}
+// 할일을 '그날' 끝냈는지: doneDate(달력 날짜)·doneTime으로 판단. 새벽 3시 전 완료는 플래너에선 전날. 예전 기록(doneDate 없음)은 할일 날짜로
+function todoDoneOn(t, date) {
+  if (!t.doneDate) return t.date === date;
+  const pday = (t.doneTime || '') < '03:00' && t.doneTime ? prevDateOf(t.doneDate) : t.doneDate;
+  return date === t.doneDate || date === pday;
+}
+const todoDoneStamp = () => (() => { const n = new Date(); return { doneDate: `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`, doneTime: `${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}` }; })();
+// CEO 체크 배열을 항목 수에 맞춤(어긋나면 엉뚱한 줄이 체크돼 보임). _off = 자동 체크를 사용자가 직접 끈 줄(다시 자동으로 켜지 않음)
+function normCeo(d) {
+  ['C', 'E', 'O'].forEach(k => { const it = d[k] = d[k] || [], dn = d[k + '_done'] || [], off = d[k + '_off'] || [];
+    d[k + '_done'] = it.map((_, i) => !!dn[i]); d[k + '_off'] = it.map((_, i) => !!off[i]); });
+  return d;
+}
+// 왜 자동 체크됐는지 (CEO 줄에 작게 표시)
+function ceoDoneWhy(item, date) {
+  const core = ceoItemCore(item), raw = String(item || '').trim();
+  const r = load('routines', []).find(r => (r.text === core || r.text === raw) && (r.doneDates || []).includes(date));
+  if (r) { const tm = (r.doneTimes || {})[date]; return `루틴 '${r.text}' 완료 기록${tm ? ' ' + tm : ''}`; }
+  const t = load('todos', []).find(t => t.done && (t.text === core || t.text === raw) && todoDoneOn(t, date));
+  return t ? `할일 완료${t.doneTime ? ' ' + t.doneTime : ''}` : '';
+}
+function syncCeoDone(date) {
+  const all = load('ceoDaily', {}), d = all[date];
+  if (!d) return false;
+  normCeo(d);
+  let ch = false;
+  ['C', 'E', 'O'].forEach(k => (d[k] || []).forEach((it, i) => {
+    const dn = d[k + '_done'];
+    if (!dn[i] && !d[k + '_off'][i] && ceoItemDone(it, date)) { dn[i] = true; ch = true; }
+  }));
+  if (ch) { all[date] = d; save('ceoDaily', all); }
+  return ch;
+}
 function renderCeo() {
+  syncCeoDone(viewDate);
   const d = getCeoDay();
   document.getElementById('ceoArea').innerHTML = CEO_DEFS.map(g => {
     const items = d[g.k] || [], done = d[g.k + '_done'] || [];
-    return `<div class="ceo-group">
+    return `<div class="ceo-group" ondragover="dragOver(event)" ondragleave="dragLeave(event)" ondrop="dropOnCeo(event,'${g.k}',${g.max})">
       <div class="ceo-head"><span class="dot" style="background:${g.color}"></span>
         <span class="nm" style="color:${g.color}">${g.nm}</span><span class="sub">${g.sub}</span></div>
       ${items.length ? items.map((it, i) => `
         <div class="ceo-item ${done[i] ? 'done' : ''}">
           <input type="checkbox" ${done[i] ? 'checked' : ''} style="accent-color:${g.color};width:15px;height:15px;cursor:pointer" onchange="toggleCeo('${g.k}',${i})">
-          <span class="txt">${escHtml(it)}</span>
+          <span class="txt">${escHtml(it)}${done[i] && ceoDoneWhy(it, viewDate) ? `<span style="display:block;font-size:10px;color:#9aa0ad;text-decoration:none">🔗 ${escHtml(ceoDoneWhy(it, viewDate))} · 아니면 체크를 풀어</span>` : ''}</span>
           <button class="x" onclick="delCeo('${g.k}',${i})">✕</button>
         </div>`).join('') : '<div class="empty-note" style="padding:2px 0">아직 없어요</div>'}
       <div class="ceo-add-row">
-        <input type="text" lang="ko" id="ceoInp${g.k}" maxlength="30" placeholder="+ 추가" style="border:1.5px solid ${g.color}40"
+        <input type="text" lang="ko" id="ceoInp${g.k}" maxlength="30" placeholder="+ 추가 (루틴·책·할일을 끌어와도 돼)" style="border:1.5px solid ${g.color}40"
           onkeydown="if(event.key==='Enter')addCeo('${g.k}',${g.max})">
       </div>
     </div>`;
@@ -1379,22 +1938,62 @@ function addCeo(k, max) {
   const d = getCeoDay();
   if ((d[k] || []).length >= max) { showToast(`${k}는 최대 ${max}개까지예요`); return; }
   d[k] = [...(d[k] || []), v];
-  d[k + '_done'] = [...(d[k + '_done'] || []), false];
+  d[k + '_done'] = [...d[k + '_done'], false]; d[k + '_off'] = [...d[k + '_off'], false];
   saveCeoDay(d);
   renderCeo();
   document.getElementById('ceoInp' + k).focus();
 }
+// 왼쪽 목록(오늘의 루틴·독서 루틴·할일)이나 시간표 칩을 C/E/O에 끌어 놓기 → 이름을 글자로 넣음 (비서앱 CEO와 같은 형식)
+function dropOnCeo(e, k, max) {
+  e.preventDefault();
+  e.currentTarget.classList.remove('drag-over');
+  let data; try { data = JSON.parse(e.dataTransfer.getData('text/plain')); } catch { return; }
+  let type = data.type, id = data.id, text = '';
+  if (data.src === 'slot') {
+    const c = (getDay()[colArrName(data.col)][data.hour] || [])[data.idx];
+    if (!c) return;
+    type = c.t; id = c.id; text = c.text || '';
+  }
+  if (type === 'r') {
+    const r = load('routines', []).find(x => x.id === id);
+    if (!r) return;
+    const bk = linkedBook(r);
+    text = `${routineEmoji(r)} ${r.text}${bk ? ` 『${bk.title}』` : ''}`;
+  } else if (type === 't') {
+    const t = load('todos', []).find(x => x.id === id);
+    if (!t) return;
+    text = t.text;
+  } else if (type === 'b') {
+    const bk = load('books', []).find(x => x.id === id);
+    if (!bk) return;
+    text = `📖 『${bk.title}』`;
+  }
+  text = String(text).trim();
+  if (!text) return;
+  const d = getCeoDay();
+  if ((d[k] || []).includes(text)) { showToast('이미 들어 있어'); return; }
+  if ((d[k] || []).length >= max) { showToast(`${k}는 최대 ${max}개까지예요`); return; }
+  // 이미 끝낸 루틴·할일이면 체크된 채로
+  const done = type === 'r' ? (load('routines', []).find(x => x.id === id)?.doneDates || []).includes(viewDate)
+    : type === 't' ? !!load('todos', []).find(x => x.id === id)?.done : false;
+  d[k] = [...(d[k] || []), text];
+  d[k + '_done'] = [...d[k + '_done'], done]; d[k + '_off'] = [...d[k + '_off'], false];
+  if (done) showToast(`✅ 이미 끝낸 걸로 기록돼 있어서 체크된 채로 넣었어 (${ceoDoneWhy(text, viewDate) || '완료 기록'})`);
+  saveCeoDay(d);
+  renderCeo();
+  showToast(`👑 ${k}에 넣었어`);
+}
 function toggleCeo(k, i) {
   const d = getCeoDay();
-  if (!d[k + '_done']) d[k + '_done'] = Array((d[k] || []).length).fill(false);
   d[k + '_done'][i] = !d[k + '_done'][i];
+  d[k + '_off'][i] = !d[k + '_done'][i];   // 직접 끄면 자동 체크가 다시 켜지 않게
   saveCeoDay(d);
   renderCeo();
 }
 function delCeo(k, i) {
   const d = getCeoDay();
   (d[k] || []).splice(i, 1);
-  (d[k + '_done'] || []).splice(i, 1);
+  d[k + '_done'].splice(i, 1); d[k + '_off'].splice(i, 1);
   saveCeoDay(d);
   renderCeo();
 }
@@ -1420,11 +2019,31 @@ function scheduleRecordAutoSave() {
   clearTimeout(recordAutoSaveTimer);
   recordAutoSaveTimer = setTimeout(() => saveRecord(true), 900);
 }
+// 😴 수면시간(분): 전날 취침 bed → 그날 기상 wake. 자정 넘겨 잔 것도 처리. 0 또는 20시간 넘으면 무시
+function sleepMins(bed, wake) {
+  if (!bed || !wake) return 0;
+  const [bh, bm] = bed.split(':').map(Number), [wh, wm] = wake.split(':').map(Number);
+  let b = bh * 60 + bm, w = wh * 60 + wm; if (b > w) w += 1440;
+  const d = w - b; return d > 0 && d < 1200 ? d : 0;
+}
+const sleepHm = m => m ? `${Math.floor(m / 60)}시간${m % 60 ? ` ${m % 60}분` : ''}` : '';
+// sleepLog[날짜].sleepMin = 그날 아침까지 잔 시간(분). 기상·전날 취침이 다 있을 때만
+function stampSleep(sl, d, prev) {
+  const m = sleepMins((sl[prev] || {}).bed, (sl[d] || {}).wake);
+  if (!sl[d] && !m) return;
+  sl[d] = { ...(sl[d] || {}) }; if (m) sl[d].sleepMin = m; else delete sl[d].sleepMin;
+}
+function showRecSleep() {
+  const el = document.getElementById('recSleepDur'); if (!el) return;
+  const m = sleepMins(document.getElementById('recBed').value, document.getElementById('recWake').value);
+  el.innerHTML = m ? `😴 수면 <b>${sleepHm(m)}</b>${m < 360 ? ' <span style="color:#e05252">· 6시간 안 됨</span>' : ''}` : '<span style="color:#b0b4bf">😴 취침·기상을 넣으면 수면시간이 자동으로 들어가</span>';
+}
 function loadRecord() {
   const t = viewDate;
-  const sleep = load('sleepLog', {})[t] || {};
-  document.getElementById('recBed').value = sleep.bed || '';
+  const slog = load('sleepLog', {}), sleep = slog[t] || {};
+  document.getElementById('recBed').value = (slog[prevDateOf(t)] || {}).bed || '';   // 전날 취침 = 어젯밤 기록
   document.getElementById('recWake').value = sleep.wake || '';
+  showRecSleep();
   document.getElementById('recWeight').value = load('weightLog', {})[t] || '';
   document.getElementById('recPhone').value = load('phoneUsage', {})[t] || '';
   selMood = load('moods', {})[t] || '';
@@ -1445,10 +2064,12 @@ function saveRecord(silent) {
   const bed = document.getElementById('recBed').value;
   const wake = document.getElementById('recWake').value;
   if (bed || wake) {
-    const sl = load('sleepLog', {});
-    sl[t] = { ...(sl[t] || {}), bed: bed || '', wake: wake || '' };
+    const sl = load('sleepLog', {}), y = prevDateOf(t);
+    sl[y] = { ...(sl[y] || {}), bed: bed || '' };          // 전날 취침은 어젯밤(전날 날짜)에 저장 — 비서앱 건강탭과 같은 규칙
+    sl[t] = { ...(sl[t] || {}), wake: wake || '' };
+    stampSleep(sl, t, y);
     save('sleepLog', sl);
-    saved.push('수면');
+    saved.push(sl[t].sleepMin ? `수면 ${sleepHm(sl[t].sleepMin)}` : '수면');
   }
   const w = parseFloat(document.getElementById('recWeight').value);
   if (!isNaN(w) && w > 20) { const wl = load('weightLog', {}); wl[t] = w; save('weightLog', wl); saved.push('체중'); }
@@ -1463,7 +2084,7 @@ function saveRecord(silent) {
     if (ex !== -1) list[ex].text = grat;
     else list.unshift({ id: Date.now(), date: t, text: grat, photos: [], emotion: '' });
     save('gratitude', list);
-    saved.push('감사일기');
+    saved.push('해냈습니다·감사');
   }
   const good = document.getElementById('recGood').value.trim();
   const regret = document.getElementById('recRegret').value.trim();
@@ -1521,8 +2142,43 @@ function showToast(msg) {
   t._tm = setTimeout(() => t.classList.remove('show'), 2200);
 }
 
+// ── 홍한나 주식 시세 한 줄: 주식앱이 남긴 stockTicker(전일 종가·규칙·점수표) + 지금 루틴 체크로 실시간 계산 ──
+let STOCK_TICKER = null;
+function stockDayCalc(T, d, prevClose, coreRequired) {
+  const routines = load('routines', []);
+  let pts = 0, coreHit = !(T.core || []).length;
+  Object.entries(T.items || {}).forEach(([rid, p]) => {
+    const r = routines.find(x => String(x.id) === rid);
+    if (r && (r.doneDates || []).includes(d)) { pts += +p; if ((T.core || []).includes(rid)) coreHit = true; }
+  });
+  const ratio = pts / (T.target || 1);
+  let base = Math.min(T.cap, -T.down + ratio * (T.up + T.down));
+  if (coreRequired && !coreHit) base = Math.min(0, base);
+  return { pts, coreHit, close: prevClose * (1 + base / 100), base };
+}
+function renderStockTicker() {
+  const el = document.getElementById('stockTicker');
+  if (!el) return;
+  const T = STOCK_TICKER;
+  if (!T || !T.date || !T.prevClose) { el.style.display = 'none'; return; }
+  const today = fmtDate(new Date());           // 주식앱 장은 자정 기준
+  let d = T.date, prev = T.prevClose, coreReq = T.coreRequired, bonus = T.bonus || 1;
+  if (d < today && !T.off) {                   // 주식앱을 아직 안 열었으면 어제 장을 마감시켜 하루 굴린다
+    const y = stockDayCalc(T, d, prev, coreReq);
+    if (prevDateOf(today) === d) { prev = y.close * bonus; coreReq = !y.coreHit; bonus = 1; d = today; }
+  }
+  if (d !== today) { el.style.display = 'block'; el.style.color = '#999'; el.textContent = '📈 홍한나 · 주식앱을 한 번 열면 오늘 시세가 떠'; return; }
+  const c = stockDayCalc(T, d, prev, coreReq);
+  const price = c.close * bonus, pct = (price / prev - 1) * 100;
+  const up = pct > 0.0001, dn = pct < -0.0001;
+  el.style.display = 'block';
+  el.style.color = up ? '#e5383b' : dn ? '#1e6fd9' : '#666';
+  el.textContent = `📈 홍한나 ${Math.round(price).toLocaleString('ko-KR')}원 ${up ? '▲' : dn ? '▼' : '보합 '}${Math.abs(pct).toFixed(2)}% · ${c.pts}/${T.target}점${coreReq && !c.coreHit ? ' · ⭐ 오늘 필수' : ''}`;
+}
 function renderAll() {
   renderDateLabel();
+  renderStockTicker();
+  renderBookCard();
   renderLeft();
   renderTimetable();
   renderCeo();
@@ -1531,7 +2187,7 @@ function renderAll() {
 
 // 다른 탭(비서앱)에서 데이터가 바뀌면 자동 새로고침
 window.addEventListener('storage', e => {
-  if (['todos','routines','ceoDaily','catNames','plannerData'].includes(e.key)) renderAll();
+  if (['todos','routines','ceoDaily','catNames','plannerData','books'].includes(e.key)) renderAll();
 });
 
 // ============================================================
@@ -1549,7 +2205,8 @@ const FIREBASE_CONFIG = {
 // 플래너가 쓰는 키만 동기화
 const PLANNER_SYNC_KEYS = [
   'todos','routines','catNames','ceoDaily','plannerData','routineLog',
-  'gratitude','reflections','sleepLog','phoneUsage','moods','moodEnergy','weightLog'
+  'gratitude','reflections','sleepLog','phoneUsage','moods','moodEnergy','weightLog',
+  'books','giveUpShelf','hallOfFame'   // 📚 지금 읽는 책 (비서앱 독서탭)
 ];
 let fbUser = null, fbRef = null;
 const DEVICE_ID = (() => {
@@ -1661,6 +2318,8 @@ function startFbSync() {
     // 실시간 변경 감지 시작
     fbRef.on('child_changed', onFbRemoteChange);
     fbRef.on('child_added', onFbRemoteChange);
+    // 주식앱 시세 스냅샷 (읽기만, localStorage에 안 넣음)
+    fbRef.child('stockTicker').on('value', s => { const o = s.val(); try { STOCK_TICKER = o && typeof o.v === 'string' ? JSON.parse(o.v) : null; } catch (e) { STOCK_TICKER = null; } renderStockTicker(); });
   }).catch(e => { console.warn('동기화 다운로드 실패:', e); setSyncStatus('offline'); onSyncReady(); });
   firebase.database().ref('.info/connected').on('value', s => {
     if (fbUser) setSyncStatus(s.val() === true ? 'synced' : 'offline');
@@ -1700,6 +2359,48 @@ setInterval(() => {
   if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA')) return;
   renderTimetable();
 }, 60000);
+</script>
+<script>
+// 🆕 새 버전 알림 — 고칠 때마다 APP_VER를 바꾼다 (CLAUDE.md 참고)
+//  ① 사이트에 새 버전이 올라왔는데 이 화면이 예전 것 → "새 버전 나옴 · 눌러서 새로고침"
+//  ② 저장소(master)엔 새 버전이 있는데 15분 넘게 사이트에 반영 안 됨 → "반영 멈춤" 경고 (Netlify 크레딧 소진 같은 경우)
+const APP_VER = '12/16-b';
+(function () {
+  const file = (location.pathname.split('/').pop() || 'index.html');
+  const RAW = 'https://raw.githubusercontent.com/danmi0709-collab/claude-work/master/' + file;
+  const verOf = txt => { const m = /const APP_VER = '([^']+)'/.exec(txt || ''); return m ? m[1] : null; };
+  const get = url => fetch(url + (url.includes('?') ? '&' : '?') + '_v=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : null).catch(() => null);
+  function banner(kind, msg) {
+    let b = document.getElementById('verBanner');
+    if (!b) {
+      b = document.createElement('div'); b.id = 'verBanner';
+      b.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:99999;max-width:calc(100% - 32px);padding:10px 14px;border-radius:12px;font:700 13px/1.4 inherit;box-shadow:0 4px 16px rgba(0,0,0,.18);cursor:pointer;display:flex;gap:10px;align-items:center';
+      document.body.appendChild(b);
+    }
+    b.style.background = kind === 'new' ? '#667eea' : '#fff3e0'; b.style.color = kind === 'new' ? '#fff' : '#b45309';
+    b.innerHTML = `<span>${msg}</span><span data-x style="opacity:.7;font-weight:400;padding-left:4px">✕</span>`;
+    b.onclick = e => { if (e.target.hasAttribute('data-x')) { b.remove(); return; } if (kind === 'new') location.reload(); else b.remove(); };
+  }
+  let busy = false;
+  async function check() {
+    if (busy || document.hidden) return; busy = true;
+    try {
+      const served = verOf(await get(location.pathname));
+      if (served && served !== APP_VER) { banner('new', `🆕 새 버전 나옴 (${served}) · 눌러서 새로고침`); return; }
+      const repo = verOf(await get(RAW));
+      if (!repo || repo === APP_VER || (served && repo === served)) return;
+      const key = '_verLag_' + file + '_' + repo; let since = 0;
+      try { since = +localStorage.getItem(key) || 0; if (!since) { since = Date.now(); localStorage.setItem(key, since); } } catch (e) {}
+      if (since && Date.now() - since > 15 * 60 * 1000)
+        banner('lag', `⚠️ 새 버전(${repo})이 ${Math.round((Date.now() - since) / 60000)}분째 사이트에 반영 안 됨 · 배포가 멈췄을 수 있어 (지금 화면 ${APP_VER})`);
+    } finally { busy = false; }
+  }
+  window.APP_VER = APP_VER;
+  const vEl = document.getElementById('plannerVer'); if (vEl) vEl.textContent = '버전 ' + APP_VER;
+  setTimeout(check, 4000);
+  setInterval(check, 10 * 60 * 1000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+})();
 </script>
 </body>
 </html>
