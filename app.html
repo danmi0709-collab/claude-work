@@ -981,17 +981,18 @@
           <div style="display:flex;gap:8px;margin-bottom:8px">
             <div style="flex:1">
               <div style="font-size:11px;color:#888;margin-bottom:3px">🌙 전날 취침</div>
-              <input type="time" id="drSleepBed" oninput="scheduleDailyRecordAutoSave()" style="width:100%;padding:7px 8px;border:1.5px solid #e5e5e5;border-radius:9px;font-size:13px;font-family:inherit;box-sizing:border-box">
+              <input type="time" id="drSleepBed" oninput="scheduleDailyRecordAutoSave();showDrSleep()" style="width:100%;padding:7px 8px;border:1.5px solid #e5e5e5;border-radius:9px;font-size:13px;font-family:inherit;box-sizing:border-box">
             </div>
             <div style="flex:1">
               <div style="font-size:11px;color:#888;margin-bottom:3px">🌅 기상</div>
-              <input type="time" id="drSleepWake" oninput="scheduleDailyRecordAutoSave()" style="width:100%;padding:7px 8px;border:1.5px solid #e5e5e5;border-radius:9px;font-size:13px;font-family:inherit;box-sizing:border-box">
+              <input type="time" id="drSleepWake" oninput="scheduleDailyRecordAutoSave();showDrSleep()" style="width:100%;padding:7px 8px;border:1.5px solid #e5e5e5;border-radius:9px;font-size:13px;font-family:inherit;box-sizing:border-box">
             </div>
             <div style="flex:1">
               <div style="font-size:11px;color:#888;margin-bottom:3px">⚖️ 체중(kg)</div>
               <input type="number" id="drWeight" placeholder="52.3" step="0.1" min="30" max="200" oninput="scheduleDailyRecordAutoSave()" style="width:100%;padding:7px 8px;border:1.5px solid #e5e5e5;border-radius:9px;font-size:13px;font-family:inherit;box-sizing:border-box;outline:none">
             </div>
           </div>
+          <div id="drSleepDur" style="font-size:12px;color:#444;margin:-2px 0 8px"></div>
           <div style="margin-bottom:8px">
             <div style="font-size:11px;color:#888;margin-bottom:3px">📱 어제 폰 사용시간 (예: 0320)</div>
             <input type="text" lang="ko" id="drPhone" placeholder="0320 → 3시간 20분" oninput="scheduleDailyRecordAutoSave()" style="width:100%;padding:7px 8px;border:1.5px solid #e5e5e5;border-radius:9px;font-size:13px;font-family:inherit;box-sizing:border-box">
@@ -2513,7 +2514,7 @@ function addTodo() {
 }
 
 function toggleTodo(id) {
-  const todos = getTodos().map(t => t.id === id ? {...t, done: !t.done} : t);
+  const todos = getTodos().map(t => t.id !== id ? t : t.done ? (({ doneDate, doneTime, ...r }) => ({ ...r, done: false }))(t) : { ...t, done: true, ...todoDoneStampA() });
   saveTodos(todos);
   syncCeoDone(today()); syncCeoDone(dateOffset(today(), -1));   // CEO에 넣은 할일이면 CEO 체크도 (플래너는 새벽 3시까지 전날이라 어제 것도)
   renderTodos();
@@ -7515,11 +7516,31 @@ function dateOffset(dateStr, offset) {
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 }
 
+// 😴 수면시간(분): 전날 취침 bed → 그날 기상 wake. 자정 넘겨 잔 것도 처리. 0 또는 20시간 넘으면 무시
+function sleepMins(bed, wake) {
+  if (!bed || !wake) return 0;
+  const [bh, bm] = bed.split(':').map(Number), [wh, wm] = wake.split(':').map(Number);
+  let b = bh * 60 + bm, w = wh * 60 + wm; if (b > w) w += 1440;
+  const d = w - b; return d > 0 && d < 1200 ? d : 0;
+}
+const sleepHm = m => m ? `${Math.floor(m / 60)}시간${m % 60 ? ` ${m % 60}분` : ''}` : '';
+// sleepLog[날짜].sleepMin = 그날 아침까지 잔 시간(분). 기상·전날 취침이 다 있을 때만
+function stampSleep(sl, d, prev) {
+  const m = sleepMins((sl[prev] || {}).bed, (sl[d] || {}).wake);
+  if (!sl[d] && !m) return;
+  sl[d] = { ...(sl[d] || {}) }; if (m) sl[d].sleepMin = m; else delete sl[d].sleepMin;
+}
+function showDrSleep() {
+  const el = document.getElementById('drSleepDur'); if (!el) return;
+  const m = sleepMins(document.getElementById('drSleepBed')?.value, document.getElementById('drSleepWake')?.value);
+  el.innerHTML = m ? `😴 수면 <b>${sleepHm(m)}</b>${m < 360 ? ' <span style="color:#e05252">· 6시간 안 됨</span>' : ''}` : '';
+}
 function saveSleepWake() {
   const wake = document.getElementById('sleepWake').value;
   const log = getSleepLog();
   const vd = healthViewDate;
   log[vd] = { ...(log[vd]||{}), wake };
+  stampSleep(log, vd, dateOffset(vd, -1));
   saveSleepLog(log);
   refreshSleepDuration();
 }
@@ -7529,6 +7550,7 @@ function saveSleepBed() {
   const log = getSleepLog();
   const prevDay = dateOffset(healthViewDate, -1);
   log[prevDay] = { ...(log[prevDay]||{}), bed };
+  stampSleep(log, healthViewDate, prevDay);
   saveSleepLog(log);
   refreshSleepDuration();
 }
@@ -7731,8 +7753,46 @@ function renderHealthStat() {
   const weightLog = getWeightLog();
   const weightData = days.map(dk => weightLog[dk] || null);
 
+  // 🌅 기상 시각 · 😴 수면시간 꺾은선 (최근 14일). 기록 없는 날은 선이 끊김. 늦잠(wakeLate)은 빨간 점
+  function sleepLineCard() {
+    const ds = days.slice(14), W = 340, L = 34, R = 16, H = 96, T = 14, B = 10, step = (W - L - R) / (ds.length - 1);
+    const X = i => L + i * step;
+    const toMin = s => { if (!s) return null; const [h, m] = s.split(':').map(Number); return h * 60 + m; };
+    const hm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+    const wake = ds.map(dk => { const e = sleepLog[dk] || {}; const m = toMin(e.wake); return m == null ? null : { v: m, late: !!e.wakeLate }; });
+    const slp = ds.map((dk, i) => { const e = sleepLog[dk] || {}; const m = e.sleepMin || sleepMins((sleepLog[dateOffset(dk, -1)] || {}).bed, e.wake); return m ? { v: m } : null; });
+    const path = (pts, Y) => { let d = '', pen = false; pts.forEach((p, i) => { if (!p) { pen = false; return; } d += `${pen ? 'L' : 'M'}${X(i).toFixed(1)},${Y(p.v).toFixed(1)} `; pen = true; }); return d; };
+    function chart(pts, lo, hi, color, fmtTick, ticks, fmtPt, ref, invert) {
+      const Y = v => invert ? T + (v - lo) / (hi - lo) * (H - T - B) : H - B - (v - lo) / (hi - lo) * (H - T - B);
+      const grid = ticks.map(t => `<line x1="${L}" x2="${W - R}" y1="${Y(t)}" y2="${Y(t)}" stroke="#eef0f4"/><text x="${L - 4}" y="${Y(t) + 3}" font-size="8" fill="#aaa" text-anchor="end">${fmtTick(t)}</text>`).join('');
+      const refLine = ref != null ? `<line x1="${L}" x2="${W - R}" y1="${Y(ref)}" y2="${Y(ref)}" stroke="${color}" stroke-dasharray="3 3" opacity=".45"/>` : '';
+      const dots = pts.map((p, i) => p ? `<circle cx="${X(i)}" cy="${Y(p.v)}" r="3" fill="${p.late ? '#e03131' : color}"/><text x="${X(i)}" y="${Y(p.v) - 5}" font-size="7.5" fill="${p.late ? '#e03131' : '#555'}" text-anchor="middle" font-weight="700">${fmtPt(p.v)}</text>` : '').join('');
+      return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block">${grid}${refLine}<path d="${path(pts, Y)}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>${dots}</svg>`;
+    }
+    const wv = wake.filter(Boolean).map(p => p.v), sv = slp.filter(Boolean).map(p => p.v);
+    if (!wv.length && !sv.length) return `<div class="card" style="margin-bottom:8px"><div class="card-title">🌅 기상 · 😴 수면 (최근 14일)</div><div style="color:#ccc;text-align:center;padding:12px;font-size:13px">기록 없음 · 위에서 기상·전날 취침을 넣으면 그래프가 생겨</div></div>`;
+    const wLo = wv.length ? Math.floor((Math.min(...wv) - 15) / 30) * 30 : 300, wHi = wv.length ? Math.ceil((Math.max(...wv) + 15) / 30) * 30 : 480;
+    const wTicks = []; const wStep = (wHi - wLo) > 180 ? 60 : 30; for (let t = wLo; t <= wHi; t += wStep) wTicks.push(t);
+    const sHi = Math.max(540, sv.length ? Math.ceil(Math.max(...sv) / 60) * 60 : 540), sLo = Math.min(240, sv.length ? Math.floor(Math.min(...sv) / 60) * 60 : 240);
+    const sTicks = []; for (let t = sLo; t <= sHi; t += 60) sTicks.push(t);
+    const avg = a => a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : null;
+    const aw = avg(wv), as = avg(sv), lateN = wake.filter(p => p && p.late).length;
+    const xLabels = ds.map((dk, i) => { const d = new Date(dk + 'T00:00:00'), we = d.getDay() === 0 || d.getDay() === 6; return `<text x="${X(i)}" y="9" font-size="7.5" fill="${dk === today() ? '#667eea' : we ? '#e07' : '#aaa'}" text-anchor="middle" font-weight="${dk === today() ? 800 : 400}">${d.getMonth() + 1}/${d.getDate()}</text>`; }).join('');
+    return `<div class="card" style="margin-bottom:8px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;gap:8px;flex-wrap:wrap">
+        <div class="card-title" style="margin:0">🌅 기상 · 😴 수면 (최근 14일)</div>
+        <div style="font-size:11px;color:#888">평균 기상 <b style="color:#f08c00">${aw != null ? hm(aw) : '-'}</b> · 평균 수면 <b style="color:#667eea">${as ? sleepHm(as) : '-'}</b></div>
+      </div>
+      <div style="font-size:11px;font-weight:700;color:#f08c00;margin:2px 0 -2px">🌅 기상 시각 <span style="font-weight:400;color:#aaa">· 위로 갈수록 일찍${lateN ? ` · <span style="color:#e03131">빨간 점 = 계획보다 늦잠 ${lateN}일</span>` : ''}</span></div>
+      ${chart(wake, wLo, wHi, '#f08c00', hm, wTicks, hm, null, true)}
+      <div style="font-size:11px;font-weight:700;color:#667eea;margin:6px 0 -2px">😴 수면시간 <span style="font-weight:400;color:#aaa">· 점선 7시간</span></div>
+      ${chart(slp, sLo, sHi, '#667eea', t => (t / 60) + 'h', sTicks, v => (v / 60).toFixed(1), 420, false)}
+      <svg viewBox="0 0 340 12" style="width:100%;height:auto;display:block">${xLabels}</svg>
+    </div>`;
+  }
+
   el.innerHTML =
-    chartSection('😴 수면시간', sleepData, 'h', '#667eea', '7~9시간') +
+    sleepLineCard() +
     chartSection('📱 폰 사용시간', phoneData, 'h', '#f59e0b', '2시간 이하') +
     chartSection('⚖️ 체중', weightData, 'kg', '#10b981', '') +
     `<div class="card" style="margin-bottom:8px">
@@ -10870,8 +10930,15 @@ function ceoItemCore(s) { return String(s || '').trim().replace(/\s*『[^』]*�
 function ceoItemDone(item, date) {
   const core = ceoItemCore(item), raw = String(item || '').trim();
   if (load('routines', []).some(r => (r.text === core || r.text === raw) && (r.doneDates || []).includes(date))) return true;
-  return load('todos', []).some(t => t.done && (t.text === core || t.text === raw));
+  return load('todos', []).some(t => t.done && (t.text === core || t.text === raw) && todoDoneOnA(t, date));
 }
+// 할일을 '그날' 끝냈는지 (플래너와 같은 규칙: 새벽 3시 전 완료는 전날로도 인정, 예전 기록은 할일 날짜로)
+function todoDoneOnA(t, date) {
+  if (!t.doneDate) return t.date === date;
+  const pday = t.doneTime && t.doneTime < '03:00' ? dateOffset(t.doneDate, -1) : t.doneDate;
+  return date === t.doneDate || date === pday;
+}
+const todoDoneStampA = () => (() => { const n = new Date(); return { doneDate: `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`, doneTime: `${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}` }; })();
 function syncCeoDone(date) {
   const all = load('ceoDaily', {}), d = all[date];
   if (!d) return false;
@@ -11660,6 +11727,7 @@ function loadDailyRecord() {
   const wakeEl = document.getElementById('drSleepWake');
   if (bedEl) bedEl.value = (sleepLog[dateOffset(t, -1)] || {}).bed || '';   // 전날 취침 = 어젯밤 기록 (건강탭과 같은 규칙)
   if (wakeEl) wakeEl.value = daySlp.wake || '';
+  showDrSleep();
   const phoneLog = load('phoneUsage', {});
   const phoneEl = document.getElementById('drPhone');
   if (phoneEl) phoneEl.value = phoneLog[t] || '';
@@ -11836,7 +11904,7 @@ function saveDailyRecord(silent) {
   if (bed || wake) {
     const sleepLog = load('sleepLog', {}), y = dateOffset(t, -1);
     sleepLog[y] = { ...(sleepLog[y]||{}), bed: bed||'' };      // 전날 취침은 어젯밤 날짜에 저장 (건강탭·수면통계와 같은 규칙)
-    sleepLog[t] = { ...(sleepLog[t]||{}), wake: wake||'' }; save('sleepLog', sleepLog);
+    sleepLog[t] = { ...(sleepLog[t]||{}), wake: wake||'' }; stampSleep(sleepLog, t, y); save('sleepLog', sleepLog);
     saved.push('수면');
   }
   const phoneVal = document.getElementById('drPhone')?.value.trim();
@@ -12274,7 +12342,7 @@ setInterval(updateBackupStatusUI, 60 * 60 * 1000); // 1시간마다 상태 갱�
 // 🆕 새 버전 알림 — 고칠 때마다 APP_VER를 바꾼다 (CLAUDE.md 참고)
 //  ① 사이트에 새 버전이 올라왔는데 이 화면이 예전 것 → "새 버전 나옴 · 눌러서 새로고침"
 //  ② 저장소(master)엔 새 버전이 있는데 15분 넘게 사이트에 반영 안 됨 → "반영 멈춤" 경고 (Netlify 크레딧 소진 같은 경우)
-const APP_VER = '12/15-d';
+const APP_VER = '12/16-a';
 (function () {
   const file = (location.pathname.split('/').pop() || 'index.html');
   const RAW = 'https://raw.githubusercontent.com/danmi0709-collab/claude-work/master/' + file;

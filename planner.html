@@ -162,12 +162,13 @@
   .plan-cell.drag-over { background: #eef1ff; outline: 2px dashed #667eea; outline-offset: -2px; }
   .do-cell.drag-over { background-color: #fbe9e9; outline: 2px dashed #e05252; outline-offset: -2px; }
   .plan-cell .add-btn, .do-cell .add-btn {
-    position: absolute; right: 2px; top: 4px; z-index: 3;
-    opacity: 0; border: none; background: none; color: #6b7280; font-size: 14px;
-    cursor: pointer; padding: 0 3px;
+    position: absolute; right: 2px; bottom: 1px; z-index: 1;   /* 칩(z 2) 아래 → 칩의 ✕를 가리지 않음 */
+    opacity: 0; pointer-events: none; border: none; background: none; color: #6b7280; font-size: 14px;
+    cursor: pointer; padding: 0 3px; line-height: 1;
   }
   .do-cell .add-btn { color: #c1656a; }
-  .plan-cell:hover .add-btn, .do-cell:hover .add-btn { opacity: 1; }
+  .plan-cell:hover .add-btn, .do-cell:hover .add-btn { opacity: 1; pointer-events: auto; }
+  .plan-cell:has(.chip:hover) .add-btn, .do-cell:has(.chip:hover) .add-btn { opacity: 0; pointer-events: none; }   /* 칩 위에 있을 땐 ＋ 숨김 */
   /* 칩을 실제 분(min) 위치에 맞춰 절대 배치 (드롭한 자리 = 눈에 보이는 자리) */
   .chip {
     position: absolute; top: 3px;
@@ -180,7 +181,8 @@
   .chip .chip-min { font-size: 10px; font-weight: 800; color: #4b5563; flex-shrink: 0; }
   .chip.done .chip-text { text-decoration: line-through; opacity: 0.6; }
   .do-cell .chip.done .chip-text { text-decoration: none; }
-  .chip .x { border: none; background: none; color: #6b7280; cursor: pointer; font-size: 11px; padding: 0; flex-shrink: 0; }
+  .chip .x { border: none; background: none; color: #6b7280; cursor: pointer; font-size: 12px; padding: 2px 3px; margin: -2px -3px -2px 0; border-radius: 5px; flex-shrink: 0; line-height: 1; }
+  .chip .x:hover { background: #fee2e2; color: #dc2626; }
   .chip .memo-mark { font-size: 9px; flex-shrink: 0; }
   .chip .pin-mark { font-size: 9px; flex-shrink: 0; }
   /* DO의 루틴은 실제 길이(분)만큼 넓은 막대(chip-block) 자체가 되고, 오른쪽 끝에 손잡이가 붙음 */
@@ -401,7 +403,7 @@
       <div class="tt-head"><div>시간</div><div class="th-plan">PLAN (계획)</div><div class="th-do">DO (실제 한 일)</div></div>
       <div id="timetable"><div style="text-align:center;padding:40px 0;color:#9096ab;font-size:13px">☁️ 최신 기록을 불러오는 중...</div></div>
       <div id="daySummary" style="border-top:2px solid #e8eaf2;padding:10px 14px;font-size:13px;font-weight:700;color:#444"></div>
-      <div id="plannerVer" style="text-align:right;font-size:10px;color:#b8bcc8;padding:0 14px 6px">버전 12/15-d</div>
+      <div id="plannerVer" style="text-align:right;font-size:10px;color:#b8bcc8;padding:0 14px 6px">버전 12/16-a</div>
     </div>
   </div>
 
@@ -414,10 +416,11 @@
     <div class="card" style="border-left:4px solid #667eea">
       <div class="card-title">📝 오늘기록</div>
       <div class="rec-grid3">
-        <div><div class="rec-lbl">🌙 전날 취침</div><input type="time" id="recBed" class="rec-input" oninput="scheduleRecordAutoSave()"></div>
-        <div><div class="rec-lbl">🌅 기상</div><input type="time" id="recWake" class="rec-input" oninput="scheduleRecordAutoSave()"></div>
+        <div><div class="rec-lbl">🌙 전날 취침</div><input type="time" id="recBed" class="rec-input" oninput="scheduleRecordAutoSave();showRecSleep()"></div>
+        <div><div class="rec-lbl">🌅 기상</div><input type="time" id="recWake" class="rec-input" oninput="scheduleRecordAutoSave();showRecSleep()"></div>
         <div><div class="rec-lbl">⚖️ 체중(kg)</div><input type="number" id="recWeight" step="0.1" min="30" max="200" placeholder="52.3" class="rec-input" oninput="scheduleRecordAutoSave()"></div>
       </div>
+      <div id="recSleepDur" style="font-size:12px;color:#444;margin:-3px 0 9px"></div>
       <div style="margin-bottom:9px">
         <div class="rec-lbl">📱 어제 폰 사용시간 (예: 0320)</div>
         <input type="text" lang="ko" id="recPhone" placeholder="0320 → 3시간 20분" class="rec-input" oninput="scheduleRecordAutoSave()">
@@ -638,7 +641,7 @@ function toggleRoutineDone(id) {
   renderAll();
 }
 function toggleTodoDone(id) {
-  save('todos', load('todos', []).map(t => t.id === id ? { ...t, done: !t.done } : t));
+  save('todos', load('todos', []).map(t => t.id !== id ? t : t.done ? (({ doneDate, doneTime, ...r }) => ({ ...r, done: false }))(t) : { ...t, done: true, ...todoDoneStamp() }));
   showToast('할일 완료! ✅');
   renderAll();
 }
@@ -1673,7 +1676,7 @@ function markChipDone(chip) {
     save('routines', routines);
     markBookRead(chip.id, true);
   } else if (chip.t === 't') {
-    save('todos', load('todos', []).map(t => t.id === chip.id ? { ...t, done: true } : t));
+    save('todos', load('todos', []).map(t => t.id === chip.id ? (t.done ? t : { ...t, done: true, ...todoDoneStamp() }) : t));
   } else {
     chip.done = true;
   }
@@ -1716,6 +1719,8 @@ function applySleepRule(chip, hour, day) {
   if (chip.late) unmarkChipDone(chip); else markChipDone(chip);
   const sl = load('sleepLog', {});
   sl[viewDate] = { ...(sl[viewDate] || {}), [kind]: t, [kind + 'Late']: chip.late };   // wakeLate/bedLate: 주식앱 '연속 늦잠' 뉴스용
+  if (kind === 'wake') stampSleep(sl, viewDate, prevDateOf(viewDate));
+  else { const nx = new Date(viewDate + 'T00:00:00'); nx.setDate(nx.getDate() + 1); stampSleep(sl, fmtDate(nx), viewDate); }
   save('sleepLog', sl);
   const what = kind === 'wake' ? `🌅 기상 ${t} → 오늘기록에 입력` : `🌙 취침 ${t} → 내일 오늘기록 '전날 취침'에 입력`;
   showToast(chip.late ? `⏰ 계획(${plan})보다 늦어서 체크 안 됨 · ${what}` : `✅ ${what}`);
@@ -1870,8 +1875,15 @@ function ceoItemCore(s) { return String(s || '').trim().replace(/\s*『[^』]*�
 function ceoItemDone(item, date) {
   const core = ceoItemCore(item), raw = String(item || '').trim();
   if (load('routines', []).some(r => (r.text === core || r.text === raw) && (r.doneDates || []).includes(date))) return true;
-  return load('todos', []).some(t => t.done && (t.text === core || t.text === raw));
+  return load('todos', []).some(t => t.done && (t.text === core || t.text === raw) && todoDoneOn(t, date));
 }
+// 할일을 '그날' 끝냈는지: doneDate(달력 날짜)·doneTime으로 판단. 새벽 3시 전 완료는 플래너에선 전날. 예전 기록(doneDate 없음)은 할일 날짜로
+function todoDoneOn(t, date) {
+  if (!t.doneDate) return t.date === date;
+  const pday = (t.doneTime || '') < '03:00' && t.doneTime ? prevDateOf(t.doneDate) : t.doneDate;
+  return date === t.doneDate || date === pday;
+}
+const todoDoneStamp = () => (() => { const n = new Date(); return { doneDate: `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`, doneTime: `${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}` }; })();
 function syncCeoDone(date) {
   const all = load('ceoDaily', {}), d = all[date];
   if (!d) return false;
@@ -1991,11 +2003,31 @@ function scheduleRecordAutoSave() {
   clearTimeout(recordAutoSaveTimer);
   recordAutoSaveTimer = setTimeout(() => saveRecord(true), 900);
 }
+// 😴 수면시간(분): 전날 취침 bed → 그날 기상 wake. 자정 넘겨 잔 것도 처리. 0 또는 20시간 넘으면 무시
+function sleepMins(bed, wake) {
+  if (!bed || !wake) return 0;
+  const [bh, bm] = bed.split(':').map(Number), [wh, wm] = wake.split(':').map(Number);
+  let b = bh * 60 + bm, w = wh * 60 + wm; if (b > w) w += 1440;
+  const d = w - b; return d > 0 && d < 1200 ? d : 0;
+}
+const sleepHm = m => m ? `${Math.floor(m / 60)}시간${m % 60 ? ` ${m % 60}분` : ''}` : '';
+// sleepLog[날짜].sleepMin = 그날 아침까지 잔 시간(분). 기상·전날 취침이 다 있을 때만
+function stampSleep(sl, d, prev) {
+  const m = sleepMins((sl[prev] || {}).bed, (sl[d] || {}).wake);
+  if (!sl[d] && !m) return;
+  sl[d] = { ...(sl[d] || {}) }; if (m) sl[d].sleepMin = m; else delete sl[d].sleepMin;
+}
+function showRecSleep() {
+  const el = document.getElementById('recSleepDur'); if (!el) return;
+  const m = sleepMins(document.getElementById('recBed').value, document.getElementById('recWake').value);
+  el.innerHTML = m ? `😴 수면 <b>${sleepHm(m)}</b>${m < 360 ? ' <span style="color:#e05252">· 6시간 안 됨</span>' : ''}` : '<span style="color:#b0b4bf">😴 취침·기상을 넣으면 수면시간이 자동으로 들어가</span>';
+}
 function loadRecord() {
   const t = viewDate;
   const slog = load('sleepLog', {}), sleep = slog[t] || {};
   document.getElementById('recBed').value = (slog[prevDateOf(t)] || {}).bed || '';   // 전날 취침 = 어젯밤 기록
   document.getElementById('recWake').value = sleep.wake || '';
+  showRecSleep();
   document.getElementById('recWeight').value = load('weightLog', {})[t] || '';
   document.getElementById('recPhone').value = load('phoneUsage', {})[t] || '';
   selMood = load('moods', {})[t] || '';
@@ -2019,8 +2051,9 @@ function saveRecord(silent) {
     const sl = load('sleepLog', {}), y = prevDateOf(t);
     sl[y] = { ...(sl[y] || {}), bed: bed || '' };          // 전날 취침은 어젯밤(전날 날짜)에 저장 — 비서앱 건강탭과 같은 규칙
     sl[t] = { ...(sl[t] || {}), wake: wake || '' };
+    stampSleep(sl, t, y);
     save('sleepLog', sl);
-    saved.push('수면');
+    saved.push(sl[t].sleepMin ? `수면 ${sleepHm(sl[t].sleepMin)}` : '수면');
   }
   const w = parseFloat(document.getElementById('recWeight').value);
   if (!isNaN(w) && w > 20) { const wl = load('weightLog', {}); wl[t] = w; save('weightLog', wl); saved.push('체중'); }
@@ -2315,7 +2348,7 @@ setInterval(() => {
 // 🆕 새 버전 알림 — 고칠 때마다 APP_VER를 바꾼다 (CLAUDE.md 참고)
 //  ① 사이트에 새 버전이 올라왔는데 이 화면이 예전 것 → "새 버전 나옴 · 눌러서 새로고침"
 //  ② 저장소(master)엔 새 버전이 있는데 15분 넘게 사이트에 반영 안 됨 → "반영 멈춤" 경고 (Netlify 크레딧 소진 같은 경우)
-const APP_VER = '12/15-d';
+const APP_VER = '12/16-a';
 (function () {
   const file = (location.pathname.split('/').pop() || 'index.html');
   const RAW = 'https://raw.githubusercontent.com/danmi0709-collab/claude-work/master/' + file;
