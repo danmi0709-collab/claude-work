@@ -403,7 +403,7 @@
       <div class="tt-head"><div>시간</div><div class="th-plan">PLAN (계획)</div><div class="th-do">DO (실제 한 일)</div></div>
       <div id="timetable"><div style="text-align:center;padding:40px 0;color:#9096ab;font-size:13px">☁️ 최신 기록을 불러오는 중...</div></div>
       <div id="daySummary" style="border-top:2px solid #e8eaf2;padding:10px 14px;font-size:13px;font-weight:700;color:#444"></div>
-      <div id="plannerVer" style="text-align:right;font-size:10px;color:#b8bcc8;padding:0 14px 6px">버전 12/16-a</div>
+      <div id="plannerVer" style="text-align:right;font-size:10px;color:#b8bcc8;padding:0 14px 6px">버전 12/16-b</div>
     </div>
   </div>
 
@@ -1862,7 +1862,7 @@ const CEO_DEFS = [
 ];
 function getCeoDay() {
   const all = load('ceoDaily', {});
-  return all[viewDate] || { C: [], E: [], O: [], C_done: [], E_done: [], O_done: [] };
+  return normCeo(all[viewDate] || { C: [], E: [], O: [] });
 }
 function saveCeoDay(d) {
   const all = load('ceoDaily', {});
@@ -1884,13 +1884,28 @@ function todoDoneOn(t, date) {
   return date === t.doneDate || date === pday;
 }
 const todoDoneStamp = () => (() => { const n = new Date(); return { doneDate: `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`, doneTime: `${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}` }; })();
+// CEO 체크 배열을 항목 수에 맞춤(어긋나면 엉뚱한 줄이 체크돼 보임). _off = 자동 체크를 사용자가 직접 끈 줄(다시 자동으로 켜지 않음)
+function normCeo(d) {
+  ['C', 'E', 'O'].forEach(k => { const it = d[k] = d[k] || [], dn = d[k + '_done'] || [], off = d[k + '_off'] || [];
+    d[k + '_done'] = it.map((_, i) => !!dn[i]); d[k + '_off'] = it.map((_, i) => !!off[i]); });
+  return d;
+}
+// 왜 자동 체크됐는지 (CEO 줄에 작게 표시)
+function ceoDoneWhy(item, date) {
+  const core = ceoItemCore(item), raw = String(item || '').trim();
+  const r = load('routines', []).find(r => (r.text === core || r.text === raw) && (r.doneDates || []).includes(date));
+  if (r) { const tm = (r.doneTimes || {})[date]; return `루틴 '${r.text}' 완료 기록${tm ? ' ' + tm : ''}`; }
+  const t = load('todos', []).find(t => t.done && (t.text === core || t.text === raw) && todoDoneOn(t, date));
+  return t ? `할일 완료${t.doneTime ? ' ' + t.doneTime : ''}` : '';
+}
 function syncCeoDone(date) {
   const all = load('ceoDaily', {}), d = all[date];
   if (!d) return false;
+  normCeo(d);
   let ch = false;
   ['C', 'E', 'O'].forEach(k => (d[k] || []).forEach((it, i) => {
-    const dn = d[k + '_done'] = d[k + '_done'] || [];
-    if (!dn[i] && ceoItemDone(it, date)) { dn[i] = true; ch = true; }
+    const dn = d[k + '_done'];
+    if (!dn[i] && !d[k + '_off'][i] && ceoItemDone(it, date)) { dn[i] = true; ch = true; }
   }));
   if (ch) { all[date] = d; save('ceoDaily', all); }
   return ch;
@@ -1906,7 +1921,7 @@ function renderCeo() {
       ${items.length ? items.map((it, i) => `
         <div class="ceo-item ${done[i] ? 'done' : ''}">
           <input type="checkbox" ${done[i] ? 'checked' : ''} style="accent-color:${g.color};width:15px;height:15px;cursor:pointer" onchange="toggleCeo('${g.k}',${i})">
-          <span class="txt">${escHtml(it)}</span>
+          <span class="txt">${escHtml(it)}${done[i] && ceoDoneWhy(it, viewDate) ? `<span style="display:block;font-size:10px;color:#9aa0ad;text-decoration:none">🔗 ${escHtml(ceoDoneWhy(it, viewDate))} · 아니면 체크를 풀어</span>` : ''}</span>
           <button class="x" onclick="delCeo('${g.k}',${i})">✕</button>
         </div>`).join('') : '<div class="empty-note" style="padding:2px 0">아직 없어요</div>'}
       <div class="ceo-add-row">
@@ -1923,7 +1938,7 @@ function addCeo(k, max) {
   const d = getCeoDay();
   if ((d[k] || []).length >= max) { showToast(`${k}는 최대 ${max}개까지예요`); return; }
   d[k] = [...(d[k] || []), v];
-  d[k + '_done'] = [...(d[k + '_done'] || []), false];
+  d[k + '_done'] = [...d[k + '_done'], false]; d[k + '_off'] = [...d[k + '_off'], false];
   saveCeoDay(d);
   renderCeo();
   document.getElementById('ceoInp' + k).focus();
@@ -1962,22 +1977,23 @@ function dropOnCeo(e, k, max) {
   const done = type === 'r' ? (load('routines', []).find(x => x.id === id)?.doneDates || []).includes(viewDate)
     : type === 't' ? !!load('todos', []).find(x => x.id === id)?.done : false;
   d[k] = [...(d[k] || []), text];
-  d[k + '_done'] = [...(d[k + '_done'] || Array((d[k] || []).length - 1).fill(false)), done];
+  d[k + '_done'] = [...d[k + '_done'], done]; d[k + '_off'] = [...d[k + '_off'], false];
+  if (done) showToast(`✅ 이미 끝낸 걸로 기록돼 있어서 체크된 채로 넣었어 (${ceoDoneWhy(text, viewDate) || '완료 기록'})`);
   saveCeoDay(d);
   renderCeo();
   showToast(`👑 ${k}에 넣었어`);
 }
 function toggleCeo(k, i) {
   const d = getCeoDay();
-  if (!d[k + '_done']) d[k + '_done'] = Array((d[k] || []).length).fill(false);
   d[k + '_done'][i] = !d[k + '_done'][i];
+  d[k + '_off'][i] = !d[k + '_done'][i];   // 직접 끄면 자동 체크가 다시 켜지 않게
   saveCeoDay(d);
   renderCeo();
 }
 function delCeo(k, i) {
   const d = getCeoDay();
   (d[k] || []).splice(i, 1);
-  (d[k + '_done'] || []).splice(i, 1);
+  d[k + '_done'].splice(i, 1); d[k + '_off'].splice(i, 1);
   saveCeoDay(d);
   renderCeo();
 }
@@ -2348,7 +2364,7 @@ setInterval(() => {
 // 🆕 새 버전 알림 — 고칠 때마다 APP_VER를 바꾼다 (CLAUDE.md 참고)
 //  ① 사이트에 새 버전이 올라왔는데 이 화면이 예전 것 → "새 버전 나옴 · 눌러서 새로고침"
 //  ② 저장소(master)엔 새 버전이 있는데 15분 넘게 사이트에 반영 안 됨 → "반영 멈춤" 경고 (Netlify 크레딧 소진 같은 경우)
-const APP_VER = '12/16-a';
+const APP_VER = '12/16-b';
 (function () {
   const file = (location.pathname.split('/').pop() || 'index.html');
   const RAW = 'https://raw.githubusercontent.com/danmi0709-collab/claude-work/master/' + file;
