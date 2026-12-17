@@ -2593,15 +2593,23 @@ function openDuePicker(id) {
   ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:96;display:flex;align-items:center;justify-content:center;padding:20px';
   ov.onclick = e => { if (e.target === ov) ov.remove(); };
   ov.innerHTML = `<div style="background:#fff;border-radius:16px;padding:18px;width:100%;max-width:320px;font-family:inherit">
-    <div style="font-weight:800;margin-bottom:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">📅 ${escHtml(t.text)}</div>
-    <div style="font-size:12px;color:#6b7280;margin-bottom:10px">날짜 바꾸기 · ${t.date ? `지금 ${t.date.slice(5).replace('-', '/')}` : '지금은 날짜 없음'}</div>
+    <div style="font-weight:800;margin-bottom:6px">✏️ 할일 고치기</div>
+    <input type="text" id="dueText" value="${escHtml(t.text)}" placeholder="할일 내용" style="width:100%;box-sizing:border-box;padding:9px;border:1.5px solid #e2e4ec;border-radius:10px;font-size:15px;font-family:inherit;margin-bottom:10px">
+    <div style="font-size:12px;color:#6b7280;margin-bottom:6px">📅 날짜 · ${t.date ? `지금 ${t.date.slice(5).replace('-', '/')}` : '지금은 날짜 없음'}</div>
     <input type="date" id="dueInput" value="${t.date || ''}" style="width:100%;box-sizing:border-box;padding:9px;border:1.5px solid #e2e4ec;border-radius:10px;font-size:15px;font-family:inherit;margin-bottom:8px">
     <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px">${quick.map(([l, v]) => `<button data-d="${v}" style="flex:1 0 28%;border:1px solid #e2e4ec;background:#f8f9fc;border-radius:8px;padding:6px 0;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit">${l}</button>`).join('')}
       <button data-d="" style="flex:1 0 28%;border:1px solid #e2e4ec;background:#fff;border-radius:8px;padding:6px 0;font-size:12px;color:#9aa0ad;cursor:pointer;font-family:inherit">기한 없음</button></div>
     <div style="display:flex;gap:6px"><button id="dueCancel" style="flex:1;border:1.5px solid #e2e4ec;background:#fff;border-radius:10px;padding:10px;font-weight:700;cursor:pointer;font-family:inherit">닫기</button>
       <button id="dueSave" style="flex:2;border:none;background:#667eea;color:#fff;border-radius:10px;padding:10px;font-weight:800;cursor:pointer;font-family:inherit">저장</button></div></div>`;
   document.body.appendChild(ov);
-  const set = v => { save('todos', load('todos', []).map(x => x.id === id ? { ...x, date: v || '' } : x)); ov.remove(); showToast(v ? `📅 기한 ${v.slice(5).replace('-', '/')}로 정했어` : '📅 기한 없앴어'); renderTodos(); };
+  const set = v => {
+    const nt = document.getElementById('dueText').value.trim() || t.text;
+    const textCh = nt !== t.text, dateCh = (v || '') !== (t.date || '');
+    save('todos', load('todos', []).map(x => x.id === id ? { ...x, text: nt, date: v || '' } : x)); ov.remove();
+    const msg = [textCh ? '✏️ 내용 고쳤어' : '', dateCh ? (v ? `📅 기한 ${v.slice(5).replace('-', '/')}` : '📅 기한 없앰') : ''].filter(Boolean).join(' · ');
+    showToast(msg || '바뀐 건 없어'); renderTodos();
+  };
+  const ti = document.getElementById('dueText'); ti.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) set(document.getElementById('dueInput').value); };
   ov.querySelectorAll('[data-d]').forEach(b => b.onclick = () => set(b.dataset.d));
   document.getElementById('dueCancel').onclick = () => ov.remove();
   document.getElementById('dueSave').onclick = () => set(document.getElementById('dueInput').value);
@@ -2619,9 +2627,9 @@ function renderTodoList(elId, todos, td) {
     <div class="todo-item">
       <input type="checkbox" ${t.done?'checked':''} onchange="toggleTodo(${t.id})">
       <button class="star-btn" onclick="toggleStar(${t.id})">${t.star?'⭐':'☆'}</button>
-      <span class="todo-text ${t.done?'done':''}" title="눌러서 날짜 바꾸기" style="cursor:pointer" onclick="openDuePicker(${t.id})">${escHtml(t.text)}</span>
+      <span class="todo-text ${t.done?'done':''}" title="눌러서 내용·날짜 고치기" style="cursor:pointer" onclick="openDuePicker(${t.id})">${escHtml(t.text)}</span>
       ${dueBadge(t, td)}
-      ${!t.done ? `<button class="postpone-btn" onclick="openDuePicker(${t.id})">📅 날짜</button><button class="postpone-btn" onclick="postponeTodo(${t.id})">미루기</button>` : ''}
+      ${!t.done ? `<button class="postpone-btn" onclick="openDuePicker(${t.id})">✏️ 고치기</button><button class="postpone-btn" onclick="postponeTodo(${t.id})">미루기</button>` : ''}
       <button class="delete-btn" onclick="deleteTodo(${t.id})">✕</button>
     </div>`;
   }).join('');
@@ -12392,7 +12400,7 @@ setInterval(updateBackupStatusUI, 60 * 60 * 1000); // 1시간마다 상태 갱�
 // 🆕 새 버전 알림 — 고칠 때마다 APP_VER를 바꾼다 (CLAUDE.md 참고)
 //  ① 사이트에 새 버전이 올라왔는데 이 화면이 예전 것 → "새 버전 나옴 · 눌러서 새로고침"
 //  ② 저장소(master)엔 새 버전이 있는데 15분 넘게 사이트에 반영 안 됨 → "반영 멈춤" 경고 (Netlify 크레딧 소진 같은 경우)
-const APP_VER = '12/17-a';
+const APP_VER = '12/17-b';
 (function () {
   const file = (location.pathname.split('/').pop() || 'index.html');
   const RAW = 'https://raw.githubusercontent.com/danmi0709-collab/claude-work/master/' + file;
