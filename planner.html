@@ -405,7 +405,7 @@
       <div class="tt-head"><div>시간</div><div class="th-plan">PLAN (계획)</div><div class="th-do">DO (실제 한 일)</div></div>
       <div id="timetable"><div style="text-align:center;padding:40px 0;color:#9096ab;font-size:13px">☁️ 최신 기록을 불러오는 중...</div></div>
       <div id="daySummary" style="border-top:2px solid #e8eaf2;padding:10px 14px;font-size:13px;font-weight:700;color:#444"></div>
-      <div id="plannerVer" style="text-align:right;font-size:10px;color:#b8bcc8;padding:0 14px 6px">버전 12/16-c</div>
+      <div id="plannerVer" style="text-align:right;font-size:10px;color:#b8bcc8;padding:0 14px 6px">버전 12/17-a</div>
     </div>
   </div>
 
@@ -621,7 +621,7 @@ function renderLeft() {
     const future = t.date && t.date > viewDate;
     return `<div class="pick-item ${(phs.length || phDos.length) ? 'placed' : ''} ${future ? 'not-today' : ''}" draggable="true" ondragstart="dragFromList(event,'t',${t.id})">
       <input type="checkbox" onchange="toggleTodoDone(${t.id})" onclick="event.stopPropagation()">
-      <span class="pick-text">${t.star ? '⭐ ' : ''}${escHtml(t.text)}</span>
+      <span class="pick-text" title="눌러서 날짜 바꾸기" style="cursor:pointer" onclick="event.stopPropagation();openDuePicker(${t.id})">${t.star ? '⭐ ' : ''}${escHtml(t.text)}</span>
       ${dueBadge(t, viewDate)}
       ${phs.length ? `<span class="placed-tag">계획${phs.map(p => timeLabel(p.hour, p.min)).join('·')}</span>` : ''}
       ${phDos.length ? `<span class="placed-tag-do">실행${phDos.map(p => timeLabel(p.hour, p.min)).join('·')}</span>` : ''}
@@ -668,7 +668,7 @@ function openDuePicker(id) {
   ov.onclick = e => { if (e.target === ov) ov.remove(); };
   ov.innerHTML = `<div style="background:#fff;border-radius:16px;padding:18px;width:100%;max-width:320px;font-family:inherit">
     <div style="font-weight:800;margin-bottom:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">📅 ${escHtml(t.text)}</div>
-    <div style="font-size:12px;color:#6b7280;margin-bottom:10px">언제까지 할까? ${t.date ? `(지금 ${t.date.slice(5).replace('-', '/')})` : '(기한 없음)'}</div>
+    <div style="font-size:12px;color:#6b7280;margin-bottom:10px">날짜 바꾸기 · ${t.date ? `지금 ${t.date.slice(5).replace('-', '/')}` : '지금은 날짜 없음'}</div>
     <input type="date" id="dueInput" value="${t.date || ''}" style="width:100%;box-sizing:border-box;padding:9px;border:1.5px solid #e2e4ec;border-radius:10px;font-size:15px;font-family:inherit;margin-bottom:8px">
     <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px">${quick.map(([l, v]) => `<button data-d="${v}" style="flex:1 0 28%;border:1px solid #e2e4ec;background:#f8f9fc;border-radius:8px;padding:6px 0;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit">${l}</button>`).join('')}
       <button data-d="" style="flex:1 0 28%;border:1px solid #e2e4ec;background:#fff;border-radius:8px;padding:6px 0;font-size:12px;color:#9aa0ad;cursor:pointer;font-family:inherit">기한 없음</button></div>
@@ -2400,7 +2400,7 @@ setInterval(() => {
 // 🆕 새 버전 알림 — 고칠 때마다 APP_VER를 바꾼다 (CLAUDE.md 참고)
 //  ① 사이트에 새 버전이 올라왔는데 이 화면이 예전 것 → "새 버전 나옴 · 눌러서 새로고침"
 //  ② 저장소(master)엔 새 버전이 있는데 15분 넘게 사이트에 반영 안 됨 → "반영 멈춤" 경고 (Netlify 크레딧 소진 같은 경우)
-const APP_VER = '12/16-c';
+const APP_VER = '12/17-a';
 (function () {
   const file = (location.pathname.split('/').pop() || 'index.html');
   const RAW = 'https://raw.githubusercontent.com/danmi0709-collab/claude-work/master/' + file;
