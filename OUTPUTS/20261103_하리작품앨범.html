@@ -20,7 +20,7 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:16px;line-height:1.5;
-  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px 120px}
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px 40px}
 .wrap{max-width:720px;margin:0 auto}
 button,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -54,9 +54,8 @@ h1{font-family:var(--f-display);font-weight:400;font-size:1.9rem;margin:0;line-h
 .tile .d{position:absolute;left:0;right:0;bottom:0;padding:12px 6px 4px;font-size:.72rem;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.55));text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .empty{text-align:center;color:var(--muted);padding:60px 10px}
 .empty .big{font-family:var(--f-display);font-size:1.4rem;color:var(--ink);margin-bottom:6px}
-.fab{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:10;
-  border:0;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-family:var(--f-display);font-size:1.25rem;
-  padding:15px 30px;box-shadow:0 6px 18px rgba(0,0,0,.18);white-space:nowrap}
+.fab{display:block;width:100%;margin:0 0 12px;border:0;border-radius:14px;background:var(--accent);color:var(--accent-ink);
+  font-family:var(--f-display);font-size:1.3rem;padding:16px;box-shadow:0 4px 12px rgba(0,0,0,.12)}
 .fab:disabled{opacity:.5}
 /* 아래에서 올라오는 시트 */
 .sheet-bg{position:fixed;inset:0;background:var(--shade);z-index:40;display:flex;align-items:flex-end;justify-content:center}
@@ -116,7 +115,7 @@ h1{font-family:var(--f-display);font-weight:400;font-size:1.9rem;margin:0;line-h
 .viewer .info .m{color:#ccc;font-size:.9rem;margin-top:2px}
 .viewer .info .memo{margin-top:6px;white-space:pre-wrap}
 .menu .ghost{display:block;width:100%;text-align:left;margin-bottom:8px}
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(90px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(24px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);
   padding:10px 16px;border-radius:10px;z-index:50;font-size:.92rem;max-width:calc(100% - 32px);text-align:center}
 </style>
 
@@ -129,6 +128,7 @@ h1{font-family:var(--f-display);font-weight:400;font-size:1.9rem;margin:0;line-h
     <button class="icon-btn" id="menuBtn" type="button">⚙︎ 설정</button>
   </header>
 
+  <button class="fab" id="shoot" type="button" hidden>📷 작품 찍기</button>
   <div class="tabs" role="tablist">
     <button role="tab" id="tabDate" type="button" aria-selected="true">날짜별</button>
     <button role="tab" id="tabKind" type="button" aria-selected="false">종류별</button>
@@ -138,7 +138,6 @@ h1{font-family:var(--f-display);font-weight:400;font-size:1.9rem;margin:0;line-h
   <main id="list"></main>
 </div>
 
-<button class="fab" id="shoot" type="button" hidden>📷 작품 찍기</button>
 <input type="file" id="camera" accept="image/*" capture="environment" hidden>
 <input type="file" id="gallery" accept="image/*" multiple hidden>
 <input type="file" id="addCam" accept="image/*" capture="environment" hidden>
@@ -308,7 +307,7 @@ function render(){
   const list=$('list'); list.innerHTML=''; shown=[];
   if (!total){
     list.innerHTML = canWrite
-      ? `<div class="empty"><div class="big">아직 작품이 없어요</div>아래 <b>📷 작품 찍기</b>를 눌러<br>하리의 첫 작품을 담아보세요.</div>`
+      ? `<div class="empty"><div class="big">아직 작품이 없어요</div>위의 <b>📷 작품 찍기</b>를 눌러<br>하리의 첫 작품을 담아보세요.</div>`
       : `<div class="empty"><div class="big">아직 작품이 없어요</div></div>`;
     return;
   }
