@@ -208,7 +208,6 @@
   .resize-handle::after {
     content: ''; width: 4px; height: 12px; border-radius: 2px; background: rgba(0,0,0,0.55);
   }
-  .inline-ko { position:absolute; top:4px; left:150px; z-index:4; border:none; color:#fff; border-radius:6px; font-size:11px; font-weight:800; padding:3px 6px; cursor:pointer; }
   .inline-add {
     position: absolute; top: 3px; left: 4px; z-index: 4;
     border: 1.5px solid #667eea; border-radius: 7px; font-size: 12px; padding: 2px 6px;
@@ -406,7 +405,7 @@
       <div class="tt-head"><div>시간</div><div class="th-plan">PLAN (계획)</div><div class="th-do">DO (실제 한 일)</div></div>
       <div id="timetable"><div style="text-align:center;padding:40px 0;color:#9096ab;font-size:13px">☁️ 최신 기록을 불러오는 중...</div></div>
       <div id="daySummary" style="border-top:2px solid #e8eaf2;padding:10px 14px;font-size:13px;font-weight:700;color:#444"></div>
-      <div id="plannerVer" style="text-align:right;font-size:10px;color:#b8bcc8;padding:0 14px 6px">버전 12/21-a</div>
+      <div id="plannerVer" style="text-align:right;font-size:10px;color:#b8bcc8;padding:0 14px 6px">버전 12/21-b</div>
     </div>
   </div>
 
@@ -426,7 +425,7 @@
       <div id="recSleepDur" style="font-size:12px;color:#444;margin:-3px 0 9px"></div>
       <div style="margin-bottom:9px">
         <div class="rec-lbl">📱 어제 폰 사용시간 (예: 0320)</div>
-        <input type="text" lang="ko" id="recPhone" placeholder="0320 → 3시간 20분" class="rec-input" oninput="scheduleRecordAutoSave()">
+        <input type="text" lang="ko" id="recPhone" data-noko="1" placeholder="0320 → 3시간 20분" class="rec-input" oninput="scheduleRecordAutoSave()">
       </div>
       <div class="rec-lbl">기분</div>
       <div class="mood-row" id="moodRow">
@@ -1833,11 +1832,52 @@ function keysToHangul(keys) {   // 자판 키 → 한글 (보통 한글 자판�
   }
   return out;
 }
-function koLive(inp) {   // 커서가 맨 끝일 때만, 한글 자판으로 칠 때(조합 중)는 건드리지 않음
-  if (inp.selectionStart !== inp.value.length) return;
-  const nv = keysToHangul(hangulToKeys(inp.value));
-  if (nv !== inp.value) inp.value = nv;
+// 플래너의 모든 글자 칸 공통: 칸을 누른 뒤 새로 친 부분만 한글로 (이미 써둔 영어는 안 건드림)
+let koOn = localStorage.getItem('inlineKo') !== '0';   // 기본은 한글, 한/A 선택은 모든 칸 공통
+const koEligible = el => el && !el.dataset.noko && !el.readOnly && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && el.type === 'text'));
+let koPill = null, koField = null;
+function koPlacePill() {
+  if (!koPill || !koField || !document.contains(koField)) { if (koPill) koPill.style.display = 'none'; return; }
+  const r = koField.getBoundingClientRect();
+  let left = r.right + 4; if (left + 28 > window.innerWidth) left = r.right - 30;
+  koPill.style.left = left + 'px'; koPill.style.top = (r.top + 4) + 'px'; koPill.style.display = 'block';
+  koPill.textContent = koOn ? '한' : 'A'; koPill.style.background = koOn ? '#667eea' : '#9aa0ad';
 }
+function koInit() {
+  koPill = document.createElement('button');
+  koPill.id = 'koPill'; koPill.type = 'button'; koPill.title = '한글 ↔ 영어 (모든 칸 공통)';
+  koPill.style.cssText = 'position:fixed;z-index:300;display:none;border:none;color:#fff;border-radius:6px;font-size:11px;font-weight:800;padding:3px 6px;cursor:pointer;font-family:inherit';
+  koPill.onpointerdown = e => e.preventDefault();   // 눌러도 입력칸이 안 닫히게
+  koPill.onmousedown = e => e.preventDefault();
+  koPill.onclick = e => {
+    e.stopPropagation(); koOn = !koOn; localStorage.setItem('inlineKo', koOn ? '1' : '0');
+    if (koField) { koField._koBase = koField.value; koField.focus(); }   // 바꾼 시점부터 새로 친 것만 적용
+    koPlacePill();
+  };
+  document.body.appendChild(koPill);
+  document.addEventListener('focusin', e => {
+    if (!koEligible(e.target)) { koField = null; koPlacePill(); return; }
+    koField = e.target; koField._koBase = koField.value; koPlacePill();
+  });
+  document.addEventListener('focusout', e => { if (e.target === koField) setTimeout(() => { if (document.activeElement !== koField) { koField = null; koPlacePill(); } }, 0); });
+  // 캡처 단계: 칸 자체의 저장 동작보다 먼저 바꿔서, 저장도 한글로 됨
+  document.addEventListener('input', e => {
+    const el = e.target;
+    if (!koEligible(el) || !koOn || e.isComposing) return;
+    const v = el.value; let base = el._koBase || '';
+    if (e.inputType && !/^(insertText|insertCompositionText|delete)/.test(e.inputType)) { el._koBase = v; return; }   // 붙여넣기 등은 그대로
+    if (!v.startsWith(base)) { let i = 0; while (i < base.length && base[i] === v[i]) i++; base = v.slice(0, i); }
+    el._koBase = base;
+    if (el.selectionStart !== v.length) return;   // 중간 고칠 때는 건드리지 않음
+    const tail = v.slice(base.length), conv = keysToHangul(hangulToKeys(tail));
+    if (conv !== tail) el.value = base + conv;
+    koPlacePill();
+  }, true);
+  window.addEventListener('scroll', koPlacePill, true);
+  window.addEventListener('resize', koPlacePill);
+  setInterval(() => { if (koField && !document.contains(koField)) { koField = null; koPlacePill(); } }, 400);   // 입력칸이 사라지면 버튼도 숨김
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', koInit); else koInit();
 
 // 직접 입력 칩 (PLAN/DO 공통, col: 'plan' 또는 'do')
 function inlineAdd(btn, hour, col) {
@@ -1847,14 +1887,6 @@ function inlineAdd(btn, hour, col) {
   inp.className = 'inline-add';
   inp.placeholder = '입력 후 Enter';
   inp.lang = 'ko';
-  let koOn = localStorage.getItem('inlineKo') !== '0';   // 기본은 한글
-  const tg = document.createElement('button');
-  tg.className = 'inline-ko'; tg.type = 'button'; tg.title = '한글 ↔ 영어';
-  const paintTg = () => { tg.textContent = koOn ? '한' : 'A'; tg.style.background = koOn ? '#667eea' : '#9aa0ad'; };
-  paintTg();
-  tg.onpointerdown = e => e.preventDefault();   // 눌러도 입력칸이 안 닫히게
-  tg.onclick = e => { e.stopPropagation(); koOn = !koOn; localStorage.setItem('inlineKo', koOn ? '1' : '0'); paintTg(); if (koOn) koLive(inp); inp.focus(); };
-  inp.oninput = e => { if (koOn && !e.isComposing) koLive(inp); };
   inp.onkeydown = e => {
     if (e.key === 'Enter' && inp.value.trim()) {
       const day = getDay();
@@ -1866,11 +1898,10 @@ function inlineAdd(btn, hour, col) {
       saveDay(day);
       renderTimetable();
       if (col === 'do') askDuration(hour, day[arrName][hour].length - 1);   // DO에 직접 쓴 것도 몇 분 했는지
-    } else if (e.key === 'Escape') { inp.remove(); tg.remove(); }
+    } else if (e.key === 'Escape') inp.remove();
   };
-  inp.onblur = () => { inp.remove(); tg.remove(); };
+  inp.onblur = () => inp.remove();
   cell.insertBefore(inp, btn);
-  cell.insertBefore(tg, btn);
   inp.focus();
 }
 
@@ -2468,7 +2499,7 @@ setInterval(() => {
 // 🆕 새 버전 알림 — 고칠 때마다 APP_VER를 바꾼다 (CLAUDE.md 참고)
 //  ① 사이트에 새 버전이 올라왔는데 이 화면이 예전 것 → "새 버전 나옴 · 눌러서 새로고침"
 //  ② 저장소(master)엔 새 버전이 있는데 15분 넘게 사이트에 반영 안 됨 → "반영 멈춤" 경고 (Netlify 크레딧 소진 같은 경우)
-const APP_VER = '12/21-a';
+const APP_VER = '12/21-b';
 (function () {
   const file = (location.pathname.split('/').pop() || 'index.html');
   const RAW = 'https://raw.githubusercontent.com/danmi0709-collab/claude-work/master/' + file;
