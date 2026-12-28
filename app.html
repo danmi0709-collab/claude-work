@@ -3815,33 +3815,38 @@ function _doSearchCover(title) {
   const results = document.getElementById('coverSearchResults');
   status.textContent = '🔍 표지 검색 중...';
   results.style.display = 'none';
-  fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(title)}&maxResults=6&langRestrict=ko`)
-    .then(r => r.json())
-    .then(data => {
-      const items = (data.items || []).filter(i => i.volumeInfo?.imageLinks);
-      if (items.length === 0) {
-        // 한국어 없으면 전체 검색
-        return fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(title)}&maxResults=6`)
-          .then(r => r.json())
-          .then(d => (d.items || []).filter(i => i.volumeInfo?.imageLinks));
-      }
-      return items;
-    })
-    .then(items => {
-      if (!items || items.length === 0) {
-        status.textContent = '표지를 찾지 못했어요. 직접 올려주세요 📷';
-        results.style.display = 'none';
-        return;
-      }
-      status.textContent = `표지 ${items.length}개 찾았어요. 클릭해서 선택하세요!`;
-      results.style.display = 'flex';
-      results.innerHTML = items.map(item => {
-        const img = item.volumeInfo.imageLinks;
-        const url = (img.thumbnail || img.smallThumbnail || '').replace('http:', 'https:');
-        return `<img src="${url}" class="cover-option" onclick="selectCoverOption(this,'${url}')" title="${escHtml(item.volumeInfo.title || '')}">`;
-      }).join('');
-    })
-    .catch(() => { status.textContent = '검색 실패. 직접 올려주세요 📷'; });
+  findCovers(title).then(({ covers, blocked }) => {
+    if (!covers.length) {
+      status.textContent = blocked ? '지금 표지 검색이 막혀 있어요. 직접 올려주세요 📷' : '표지를 찾지 못했어요. 직접 올려주세요 📷';
+      results.style.display = 'none';
+      return;
+    }
+    status.textContent = `표지 ${covers.length}개 찾았어요. 클릭해서 선택하세요!`;
+    results.style.display = 'flex';
+    results.innerHTML = covers.map(c => `<img src="${escHtml(c.url)}" class="cover-option" onclick="selectCoverOption(this,this.src)" title="${escHtml(c.title).replace(/"/g, '&quot;')}">`).join('');
+  });
+}
+
+// 구글 책 검색(한국어 → 전체) → 안 되면 Open Library. blocked = 검색 자체가 실패한 곳이 있음
+async function findCovers(title) {
+  const q = encodeURIComponent(title);
+  let blocked = false;
+  const get = async url => {
+    try { const r = await fetch(url); if (r.ok) return await r.json(); } catch (e) {}
+    blocked = true; return null;
+  };
+  for (const lang of ['&langRestrict=ko', '']) {
+    const d = await get(`https://www.googleapis.com/books/v1/volumes?q=${q}&maxResults=6${lang}`);
+    if (!d) break;
+    const covers = (d.items || []).filter(i => i.volumeInfo?.imageLinks).map(i => {
+      const img = i.volumeInfo.imageLinks;
+      return { url: (img.thumbnail || img.smallThumbnail || '').replace('http:', 'https:'), title: i.volumeInfo.title || '' };
+    });
+    if (covers.length) return { covers, blocked: false };
+  }
+  const d = await get(`https://openlibrary.org/search.json?q=${q}&limit=12&fields=title,cover_i`);
+  const covers = (d?.docs || []).filter(x => x.cover_i).slice(0, 6).map(x => ({ url: `https://covers.openlibrary.org/b/id/${x.cover_i}-M.jpg`, title: x.title || '' }));
+  return { covers, blocked };
 }
 
 function selectCoverOption(el, url) {
@@ -12423,7 +12428,7 @@ setInterval(updateBackupStatusUI, 60 * 60 * 1000); // 1시간마다 상태 갱�
 // 🆕 새 버전 알림 — 고칠 때마다 APP_VER를 바꾼다 (CLAUDE.md 참고)
 //  ① 사이트에 새 버전이 올라왔는데 이 화면이 예전 것 → "새 버전 나옴 · 눌러서 새로고침"
 //  ② 저장소(master)엔 새 버전이 있는데 15분 넘게 사이트에 반영 안 됨 → "반영 멈춤" 경고 (Netlify 크레딧 소진 같은 경우)
-const APP_VER = '12/28-a';
+const APP_VER = '12/28-b';
 (function () {
   const file = (location.pathname.split('/').pop() || 'index.html');
   const RAW = 'https://raw.githubusercontent.com/danmi0709-collab/claude-work/master/' + file;
