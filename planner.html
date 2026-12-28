@@ -639,6 +639,7 @@ function toggleRoutineDone(id) {
   save('routines', routines);
   const rr = routines.find(r => r.id === id);
   if (rr) markBookRead(id, (rr.doneDates || []).includes(viewDate));
+  if (rr) markStoryRead(rr, viewDate, (rr.doneDates || []).includes(viewDate));
   renderAll();
 }
 function toggleTodoDone(id) {
@@ -965,6 +966,28 @@ function setReadingFlag(id, on) {
   showToast(on ? '📚 독서 루틴으로 넣었어' : '↩️ 독서 루틴에서 뺐어 (오늘의 루틴으로)');
   renderAll();
 }
+// 🎓 수업 단편 ↔ 단편 루틴: 단편소설 기록의 수업 날짜(story.classDate)가 든 주(월~일)에 단편 루틴 옆에 뜬다 (app.html·planner.html 같은 방식)
+// 단편 루틴 판단: 직접 정한 값(story: true/false)이 먼저, 없으면 이름에 '단편'이 있고 쓰기 루틴이 아닌 것
+const isStoryRoutine = r => r.story === false ? false : r.story === true || (/단편/.test(r.text || '') && !/쓰기|습작|퇴고|합평/.test(r.text || ''));
+function weekStartOf(d) {
+  const x = new Date(d + 'T00:00:00'); x.setDate(x.getDate() - (x.getDay() + 6) % 7);
+  return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+}
+const classStoriesOf = d => load('stories', []).filter(s => s.classDate && weekStartOf(s.classDate) === weekStartOf(d)).sort((x, y) => x.classDate.localeCompare(y.classDate));
+const storyReadInWeek = s => (s.readDates || []).some(d => weekStartOf(d) === weekStartOf(s.classDate));   // 수업 주에 루틴으로 읽었나
+const storyMD = d => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
+// 단편 루틴을 체크하면 그 주 수업 단편에 읽은 날을 남긴다 (체크를 풀면 그날만 뺀다)
+function markStoryRead(r, date, on) {
+  if (!r || !isStoryRoutine(r)) return;
+  const ids = new Set(classStoriesOf(date).map(s => s.id));
+  if (!ids.size) return;
+  save('stories', load('stories', []).map(s => {
+    if (!ids.has(s.id)) return s;
+    const set = new Set(s.readDates || []); on ? set.add(date) : set.delete(date);
+    return { ...s, readDates: [...set].sort() };
+  }));
+}
+const routineStories = r => r && isStoryRoutine(r) ? classStoriesOf(viewDate) : [];
 const daysSince = d => Math.round((new Date(plannerToday() + 'T00:00:00') - new Date(d + 'T00:00:00')) / 864e5);
 function bookLastRead(b) {
   const c = [...(b.readDates || [])];
@@ -989,6 +1012,8 @@ function markBookRead(routineId, on) {
   if (revived.length) showToast(`▶️ 『${revived.join('』『')}』 다시 읽는 중으로 돌렸어`);
 }
 function bookTagHtml(r) {
+  const st = routineStories(r);
+  if (st.length && !shownBooks(r).length) return `<span class="book-tag" title="이번 주 수업 단편 (수업 ${storyMD(st[0].classDate)})">🎓 ${escHtml(st.map(s => s.title).join(', '))}</span>`;
   if (!isReadingRoutine(r)) return '';
   const reading = linkedBooks(r), held = reading.length ? [] : heldBooks(r), list = reading.length ? reading : held;
   const label = list.length ? list[0].title + (list.length > 1 ? ` 외 ${list.length - 1}` : '') : '';
@@ -1007,7 +1032,7 @@ function renderBookCard() {
     const last = bookLastRead(b), gap = last ? daysSince(last) : 0;
     return { gap, sleep: gap >= BOOK_SLEEP_DAYS && !(b.snoozeUntil && b.snoozeUntil > t), read: (b.readDates || []).includes(t) };
   };
-  const picking = routines.filter(r => !shownBooks(r).length).length;
+  const picking = routines.filter(r => !shownBooks(r).length && !routineStories(r).length).length;
   document.getElementById('bookCnt').textContent = `${books.length}권` + (picking ? ` · 고르는 중 ${picking}` : '');
   if (!routines.length && !books.length) { el.innerHTML = '<div class="empty-note">독서 루틴이나 읽는 책이 아직 없어</div>'; return; }
   // ① 독서 루틴: 고른 책 / 고르는 중. 체크·끌기는 오늘의 루틴과 똑같이
@@ -1019,6 +1044,7 @@ function renderBookCard() {
     const phs = placedHours('plan', 'r', r.id), phDos = placedHours('do', 'r', r.id);
     const where = (phs.length ? ` · <span style="color:#667eea">계획${phs.map(x => timeLabel(x.hour, x.min)).join('·')}</span>` : '') + (phDos.length ? ` · <span style="color:#c0392b">실행${phDos.map(x => timeLabel(x.hour, x.min)).join('·')}</span>` : '');
     const sleeping = list.some(o => o.i.sleep), pick = `onclick="event.stopPropagation();openBookPicker(${r.id})"`;
+    const stories = routineStories(r).map(s => `<div class="bm"><span class="bk" style="cursor:default">${storyReadInWeek(s) ? '✅' : '🎓'} 「${escHtml(s.title)}」</span> ${escHtml(s.author || '')} · 수업 ${storyMD(s.classDate)}</div>`).join('');
     const lines = list.map(({ b, i }) => `<div class="bm"><span class="bk" ${pick}>${i.sleep ? '😴' : i.read ? '✅' : '📖'} 『${escHtml(b.title)}』</span> · ${i.read ? '오늘 읽음' : i.gap === 0 ? '오늘 추가' : `${i.gap}일째 안 읽음`}${b.total ? ` · ${b.current || 0}/${b.total}쪽` : ''}${weekGain(b) ? ` · <b style="color:#2e7d32">이번 주 +${weekGain(b)}쪽</b>` : ''}</div>
       ${i.sleep ? `<div class="bb">
         <button onclick="bookKeep(${b.id})">계속 읽기</button>
@@ -1026,6 +1052,7 @@ function renderBookCard() {
         <button onclick="bookGiveUp(${b.id})" style="color:#c0392b">포기</button>
       </div>` : ''}`)
       .concat(held.map(h => `<div class="bm"><span class="bk held" ${pick}>⏸️ 『${escHtml(h.title)}』 보류 중</span>${list.length ? '' : ' · 이 루틴을 하면 다시 읽는 중으로'}</div>`)).join('')
+      || stories
       || `<div class="bm"><span class="bk picking" ${pick}>🔍 책 고르는 중 · 눌러서 고르기</span></div>`;
     return `<div class="book-row ${sleeping ? 'sleep' : ''} ${!list.length && !held.length ? 'pick' : ''} ${today ? '' : 'not-today'}" draggable="true" style="cursor:grab;border-left:4px solid ${cc.color}" ondragstart="dragFromList(event,'r',${r.id})">
       <div class="bt" style="display:flex;align-items:center;gap:6px">
@@ -1035,7 +1062,7 @@ function renderBookCard() {
         ${today ? '' : `<span class="days-tag">${escHtml((r.days || []).join('·'))}</span>`}
         <button onclick="event.stopPropagation();setReadingFlag(${r.id},false)" title="독서 루틴 아님 (오늘의 루틴으로 돌리기)" style="margin-left:auto;border:none;background:none;color:#b0b4bf;cursor:pointer;font-size:12px;flex-shrink:0">✕</button>
       </div>
-      ${lines}${where ? `<div class="bm">${where.replace(/^ · /, '')}</div>` : ''}
+      ${lines === stories ? '' : stories}${lines}${where ? `<div class="bm">${where.replace(/^ · /, '')}</div>` : ''}
     </div>`;
   };
   // 카테고리별로 묶어서 (오늘의 루틴 목록과 같은 색·이름)
@@ -1340,7 +1367,7 @@ function renderChip(c, idx, hour, routines, todos, col, pos) {
   let text = c.text, done = false, color = '#888', bg = '#f0f1f7', isPinned = false, emoji = '';
   if (c.t === 'r') {
     const r = routines.find(x => x.id === c.id);
-    if (r) { text = r.text; done = (r.doneDates || []).includes(viewDate); isPinned = !!r.startTime; text += shownBooks(r).map(bk => ` 『${bk.title}』`).join(''); }
+    if (r) { text = r.text; done = (r.doneDates || []).includes(viewDate); isPinned = !!r.startTime; text += shownBooks(r).map(bk => ` 『${bk.title}』`).join('') + routineStories(r).map(s => ` 「${s.title}」`).join(''); }
     emoji = routineEmoji(r || { text: c.text });
     const cat = catOf(c.cat);
     color = cat.color; bg = cat.light;
@@ -2031,7 +2058,7 @@ function saveCeoDay(d) {
 }
 // CEO 항목 ↔ 루틴·할일 연결 (이름으로 맞춤): 그 루틴(그날)이나 할일을 끝내면 CEO 체크도 자동으로 켬
 // 플래너에서 끌어 넣은 형식 "🏋️ 근력 25분", "✍️ 소설 읽기 『모래의 여자』"과 그냥 루틴·할일 이름 모두 인식
-function ceoItemCore(s) { return String(s || '').trim().replace(/\s*『[^』]*』$/, '').replace(/^[^\s0-9A-Za-z가-힣\[\(]+\s+/, '').trim(); }
+function ceoItemCore(s) { return String(s || '').trim().replace(/(\s*(『[^』]*』|「[^」]*」))+$/, '').replace(/^[^\s0-9A-Za-z가-힣\[\(]+\s+/, '').trim(); }
 function ceoItemDone(item, date) {
   const core = ceoItemCore(item), raw = String(item || '').trim();
   if (load('routines', []).some(r => (r.text === core || r.text === raw) && (r.doneDates || []).includes(date))) return true;
@@ -2117,7 +2144,7 @@ function dropOnCeo(e, k, max) {
   if (type === 'r') {
     const r = load('routines', []).find(x => x.id === id);
     if (!r) return;
-    text = `${routineEmoji(r)} ${r.text}${linkedBooks(r).map(bk => ` 『${bk.title}』`).join('')}`;
+    text = `${routineEmoji(r)} ${r.text}${linkedBooks(r).map(bk => ` 『${bk.title}』`).join('')}${routineStories(r).map(s => ` 「${s.title}」`).join('')}`;
   } else if (type === 't') {
     const t = load('todos', []).find(x => x.id === id);
     if (!t) return;
@@ -2346,7 +2373,7 @@ function renderAll() {
 
 // 다른 탭(비서앱)에서 데이터가 바뀌면 자동 새로고침
 window.addEventListener('storage', e => {
-  if (['todos','routines','ceoDaily','catNames','plannerData','books'].includes(e.key)) renderAll();
+  if (['todos','routines','ceoDaily','catNames','plannerData','books','stories'].includes(e.key)) renderAll();
 });
 
 // ============================================================
@@ -2365,6 +2392,7 @@ const FIREBASE_CONFIG = {
 const PLANNER_SYNC_KEYS = [
   'todos','routines','catNames','ceoDaily','plannerData','routineLog',
   'gratitude','reflections','sleepLog','phoneUsage','moods','moodEnergy','weightLog',
+  'stories',   // 🎓 수업 단편 (비서앱 단편소설탭)
   'books','giveUpShelf','hallOfFame'   // 📚 지금 읽는 책 (비서앱 독서탭)
 ];
 let fbUser = null, fbRef = null;
@@ -2523,7 +2551,7 @@ setInterval(() => {
 // 🆕 새 버전 알림 — 고칠 때마다 APP_VER를 바꾼다 (CLAUDE.md 참고)
 //  ① 사이트에 새 버전이 올라왔는데 이 화면이 예전 것 → "새 버전 나옴 · 눌러서 새로고침"
 //  ② 저장소(master)엔 새 버전이 있는데 15분 넘게 사이트에 반영 안 됨 → "반영 멈춤" 경고 (Netlify 크레딧 소진 같은 경우)
-const APP_VER = '12/28-a';
+const APP_VER = '12/28-c';
 (function () {
   const file = (location.pathname.split('/').pop() || 'index.html');
   const RAW = 'https://raw.githubusercontent.com/danmi0709-collab/claude-work/master/' + file;
