@@ -6098,23 +6098,31 @@ function cancelEditStory() {
 // ── 수업 단편: 수업 일정(구글 캘린더 '방현희 1~5')에서 옮긴 목록을 한 번만 기록에 넣는다 ──
 // date(읽은 날)는 노션 분석 노트의 날짜로 확인된 작품만 채웠다
 // 동기화를 받은 뒤에만 실행한다. 먼저 넣으면 다른 기기의 단편 기록을 덮어쓸 수 있다
-const CLASS_STORY_SET = { key: 'bhh-2026-12', className: '방현희 선생님', list: [
+const CLASS_STORY_SETS = [{ key: 'bhh-2026-12', className: '방현희 선생님', list: [
   { no: 1, classDate: '2026-12-26', title: '전조등', author: '김기태', date: '2026-12-24' },
   { no: 2, classDate: '2027-01-02', title: '당신은 갈 수 없는 세계', author: '천선란' },
   { no: 3, classDate: '2027-01-09', title: '모든 게 다 우울한 밤에', author: '나카무라 후미노리', material: '불운과 행운의 경계' },
   { no: 4, classDate: '2027-01-16', title: '97의 세계', author: '박형서', material: '낯선 구조 읽기' },
   { no: 5, classDate: '2027-01-23', title: '누구보다 잘하는 일', author: '송지현', date: '2026-11-30' },
-] };
-function seedClassStories() {
-  const seeds = load('storySeeds', []), set = CLASS_STORY_SET;
+] }, { key: 'bhh-2026-summer', className: '방현희 선생님', list: [   // 노션 '소설 수업' 기록에서 수업 날짜가 확인된 작품 (읽은 날 = 수업 날짜)
+  { classDate: '2026-07-11', title: '혼모노', author: '성해나', date: '2026-07-11' },
+  { classDate: '2026-07-18', title: '마지막 이기성', author: '김금희', date: '2026-07-18' },
+  { classDate: '2026-08-08', title: '라이브', author: '이정원', book: '2026 경향신문 신춘문예', date: '2026-08-08' },
+  { classDate: '2026-08-22', title: '루빅스 큐브', author: '김근희', book: '2026 동아일보 신춘문예', date: '2026-08-22' },
+  { classDate: '2026-08-29', title: '예지', author: '고아림', book: '2026 세계일보 신춘문예', date: '2026-08-29' },
+  { classDate: '2026-08-29', title: '가챠, 가챠', author: '박재연', book: '2026 문화일보 신춘문예', date: '2026-08-29' },
+] }];
+function seedClassStories() { CLASS_STORY_SETS.forEach(seedClassSet); }
+function seedClassSet(set) {
+  const seeds = load('storySeeds', []);
   if (seeds.includes(set.key)) return;   // 한 번 넣은 뒤 지운 작품은 다시 넣지 않는다
-  const norm = t => String(t || '').replace(/[\s「」『』<>]/g, '');
+  const norm = t => String(t || '').replace(/[\s,「」『』<>]/g, '');
   const stories = getStories(), fresh = [];
-  set.list.forEach(c => {
-    const info = { classDate: c.classDate, className: set.className, classNo: c.no, ...(c.material ? { material: c.material } : {}) };
+  set.list.forEach((c, n) => {
+    const info = { classDate: c.classDate, className: set.className, ...(c.no ? { classNo: c.no } : {}), ...(c.material ? { material: c.material } : {}) };
     const i = stories.findIndex(s => norm(s.title) === norm(c.title) && (!s.author || norm(s.author) === norm(c.author)));
     if (i >= 0) stories[i] = { ...stories[i], ...info };   // 이미 적어 둔 작품: 별점·감상은 그대로
-    else fresh.push({ id: Date.parse(c.classDate), title: c.title, author: c.author, book: '', date: c.date || '', star: 0, review: '', ...info });
+    else fresh.push({ id: Date.parse(c.classDate) + n, title: c.title, author: c.author, book: c.book || '', date: c.date || '', star: 0, review: '', ...info });
   });
   saveStories([...fresh, ...stories]);
   save('storySeeds', [...seeds, set.key]);
@@ -6131,14 +6139,14 @@ function renderStoryRoutineBox() {
   if (!el) return;
   const rs = getRoutines().filter(r => !r.paused), mine = rs.filter(isStoryRoutine), others = rs.filter(r => !isStoryRoutine(r));
   const week = classStoriesOf(today());
-  const waiting = !load('storySeeds', []).includes(CLASS_STORY_SET.key);
+  const waiting = CLASS_STORY_SETS.some(x => !load('storySeeds', []).includes(x.key));
   el.innerHTML = `<div class="card" style="margin-bottom:12px">
     <div style="font-size:14px;font-weight:800;margin-bottom:6px">🔁 이번 주 단편 루틴</div>
     <div style="font-size:13px;margin-bottom:8px">${week.length ? week.map(s => `🎓 <b>「${escHtml(s.title)}」</b> ${escHtml(s.author || '')} · 수업 ${storyMD(s.classDate)}`).join('<br>') : '<span style="color:#aaa">이번 주는 수업 단편이 없어요</span>'}</div>
     ${mine.map(r => `<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid #f0f0f3"><span style="font-size:18px">${r.emoji || getRoutineEmoji(r.text)}</span><span style="flex:1;min-width:0;font-size:13px;font-weight:600">${escHtml(r.text)}</span><button onclick="setStoryRoutine(${r.id},false)" title="단편 루틴 아님" style="border:none;background:none;color:#bbb;cursor:pointer;font-size:13px;padding:2px">✕</button></div>`).join('')}
     ${others.length ? `<select onchange="if(this.value)setStoryRoutine(+this.value,true)" style="width:100%;margin-top:6px;padding:7px 8px;border:1.5px dashed #ddd;border-radius:9px;background:#fff;color:#888;font-size:12px;font-family:inherit">
       <option value="">${mine.length ? '＋ 다른 루틴도 연결…' : '연결할 루틴을 골라 주세요…'}</option>${others.map(r => `<option value="${r.id}">${escHtml(r.text)}</option>`).join('')}</select>` : ''}
-    ${waiting ? '<div style="font-size:12px;color:#b45309;margin-top:8px">☁️ 동기화 로그인을 하면 방현희 선생님 수업 단편 5편이 들어와요</div>' : ''}
+    ${waiting ? '<div style="font-size:12px;color:#b45309;margin-top:8px">☁️ 동기화 로그인을 하면 방현희 선생님 수업 단편이 들어와요</div>' : ''}
   </div>`;
 }
 
@@ -6204,8 +6212,9 @@ function renderStories() {
     </div>`;
   };
   const cls = stories.filter(s => s.classDate).sort((x, y) => x.classDate.localeCompare(y.classDate)), rest = stories.filter(s => !s.classDate);
+  const ws = weekStartOf(today()), next = cls.filter(s => s.classDate >= ws), past = cls.filter(s => s.classDate < ws).reverse();
   const head = t => `<div style="font-size:13px;font-weight:800;color:#555;margin:12px 2px 6px">${t}</div>`;
-  el.innerHTML = (cls.length ? head('🎓 수업 단편') + cls.map(cardHtml).join('') + (rest.length ? head('✍️ 내가 읽은 단편') : '') : '') + rest.map(cardHtml).join('');
+  el.innerHTML = (cls.length ? (next.length ? head('🎓 수업 단편') + next.map(cardHtml).join('') : '') + (past.length ? head('🎓 지난 수업 단편') + past.map(cardHtml).join('') : '') + (rest.length ? head('✍️ 내가 읽은 단편') : '') : '') + rest.map(cardHtml).join('');
 }
 
 function initStory() {
@@ -12523,7 +12532,7 @@ setInterval(updateBackupStatusUI, 60 * 60 * 1000); // 1시간마다 상태 갱�
 // 🆕 새 버전 알림 — 고칠 때마다 APP_VER를 바꾼다 (CLAUDE.md 참고)
 //  ① 사이트에 새 버전이 올라왔는데 이 화면이 예전 것 → "새 버전 나옴 · 눌러서 새로고침"
 //  ② 저장소(master)엔 새 버전이 있는데 15분 넘게 사이트에 반영 안 됨 → "반영 멈춤" 경고 (Netlify 크레딧 소진 같은 경우)
-const APP_VER = '12/28-c';
+const APP_VER = '12/28-d';
 (function () {
   const file = (location.pathname.split('/').pop() || 'index.html');
   const RAW = 'https://raw.githubusercontent.com/danmi0709-collab/claude-work/master/' + file;
