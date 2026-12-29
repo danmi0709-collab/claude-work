@@ -405,7 +405,7 @@
       <div class="tt-head"><div>시간</div><div class="th-plan">PLAN (계획)</div><div class="th-do">DO (실제 한 일)</div></div>
       <div id="timetable"><div style="text-align:center;padding:40px 0;color:#9096ab;font-size:13px">☁️ 최신 기록을 불러오는 중...</div></div>
       <div id="daySummary" style="border-top:2px solid #e8eaf2;padding:10px 14px;font-size:13px;font-weight:700;color:#444"></div>
-      <div id="plannerVer" style="text-align:right;font-size:10px;color:#b8bcc8;padding:0 14px 6px">버전 12/21-b</div>
+      <div id="plannerVer" style="text-align:right;font-size:10px;color:#b8bcc8;padding:0 14px 6px">버전 12/29-a</div>
     </div>
   </div>
 
@@ -835,6 +835,7 @@ function ticksHtml() {
 }
 
 // 칩의 실제 길이(분) — DO의 루틴/직접입력은 길이 정보가 없어도 기본 40분으로 취급 (이후 손잡이로 조정 가능)
+const PLAN_ROUTINE_MIN = 50;   // PLAN에 루틴을 올릴 때 기본 길이
 function effectiveDuration(c, col) {
   if (col === 'do' && (c.t === 'r' || c.t === 'x')) return c.durationMin || 40;
   return c.durationMin || 0;
@@ -1390,10 +1391,10 @@ function renderChip(c, idx, hour, routines, todos, col, pos) {
 
   // DO의 루틴·직접입력은 칩 자체가 길이(분)만큼 넓은 막대가 되고, 오른쪽 끝에 손잡이가 붙음.
   // DO에 있다는 것 자체가 이미 한 일이라는 뜻이라 체크박스는 없음.
-  if (col === 'do' && (c.t === 'r' || c.t === 'x')) {
-    const dur = effectiveDuration(c, col);
+  if ((col === 'do' && (c.t === 'r' || c.t === 'x')) || (col === 'plan' && c.t === 'r')) {
+    const dur = col === 'plan' ? (c.durationMin || PLAN_ROUTINE_MIN) : effectiveDuration(c, col);
     const widthPct = Math.min(100 - leftPct, (dur / 60) * 100);
-    const resizeHandle = `<div class="resize-handle" onmousedown="startResize(event,'${col}',${hour},${idx})" onclick="event.stopPropagation()" title="끌어서 실제 걸린 시간 조절"></div>`;
+    const resizeHandle = `<div class="resize-handle" onmousedown="startResize(event,'${col}',${hour},${idx})" onclick="event.stopPropagation()" title="${col === 'plan' ? '끌어서 계획 시간 조절' : '끌어서 실제 걸린 시간 조절'}"></div>`;
     return `<span class="chip chip-block ${done ? 'done' : ''}" style="left:${leftPct.toFixed(3)}%;width:${widthPct.toFixed(3)}%;top:${topPx}px;background:${bg};border-color:${color}" draggable="true"${hoverAttrs}
       ${clickAttrs}>
       ${minHtml}${c.late ? '<span title="계획보다 늦어서 체크 안 됨">⏰</span>' : (done && c.t === 'r') ? '<span title="완료됨 (비서앱 루틴에도 체크)" style="color:#16a34a;font-weight:900;flex-shrink:0">✓</span>' : ''}
@@ -1652,7 +1653,7 @@ let resizeState = null;
 function startResize(e, col, hour, idx) {
   e.preventDefault();
   e.stopPropagation();
-  const cell = e.currentTarget.closest('.do-cell');
+  const cell = e.currentTarget.closest('.do-cell, .plan-cell');
   if (!cell) return;
   const day = getDay();
   const c = (day[colArrName(col)][hour] || [])[idx];
@@ -2007,7 +2008,7 @@ function dropOnSlot(e, col, hour) {
       // 루틴은 하루에 여러 번 할 수 있으므로(예: 수학공부 오전+오후) 중복 없이 항상 새로 추가
       const r = load('routines', []).find(x => x.id === data.id);
       if (!r) return;
-      chip = { t: 'r', id: r.id, text: r.text, cat: r.category || 'self', durationMin: avgRoutineMin(r.id) || r.durationMin || (col === 'do' ? 40 : 10) };
+      chip = { t: 'r', id: r.id, text: r.text, cat: r.category || 'self', durationMin: col === 'plan' ? PLAN_ROUTINE_MIN : (avgRoutineMin(r.id) || r.durationMin || 40) };   // PLAN은 기본 50분(내용이 다 보이게), 손잡이로 조절
     } else {
       // 할일은 기존처럼: 같은 칸 안에 이미 배치돼 있으면 옮기기 (중복 방지, 다른 칸엔 영향 없음)
       const arr = day[arrName];
@@ -2551,7 +2552,7 @@ setInterval(() => {
 // 🆕 새 버전 알림 — 고칠 때마다 APP_VER를 바꾼다 (CLAUDE.md 참고)
 //  ① 사이트에 새 버전이 올라왔는데 이 화면이 예전 것 → "새 버전 나옴 · 눌러서 새로고침"
 //  ② 저장소(master)엔 새 버전이 있는데 15분 넘게 사이트에 반영 안 됨 → "반영 멈춤" 경고 (Netlify 크레딧 소진 같은 경우)
-const APP_VER = '12/28-c';
+const APP_VER = '12/29-a';
 (function () {
   const file = (location.pathname.split('/').pop() || 'index.html');
   const RAW = 'https://raw.githubusercontent.com/danmi0709-collab/claude-work/master/' + file;
