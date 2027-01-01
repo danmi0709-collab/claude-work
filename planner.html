@@ -208,6 +208,9 @@
   .resize-handle::after {
     content: ''; width: 4px; height: 12px; border-radius: 2px; background: rgba(0,0,0,0.55);
   }
+  .isl-tab { border:1px solid #e2e4ec; background:#fff; border-radius:7px; font-size:11px; font-weight:700; padding:2px 8px; cursor:pointer; font-family:inherit; color:#6b7280; }
+  .isl-tab.on { background:#667eea; color:#fff; border-color:#667eea; }
+  .isl-btn { border:1px solid #c5d4ff; background:#eef2ff; color:#4c6ef5; border-radius:7px; font-size:11px; font-weight:800; padding:1px 7px; cursor:pointer; font-family:inherit; }
   .inline-add {
     position: absolute; top: 3px; left: 4px; z-index: 4;
     border: 1.5px solid #667eea; border-radius: 7px; font-size: 12px; padding: 2px 6px;
@@ -329,6 +332,7 @@
   }
   #toast.show { opacity: 1; }
 </style>
+<script src="voxisland.js" defer></script>
 </head>
 <body>
 
@@ -369,6 +373,13 @@
   <!-- ── 왼쪽: 할일 + 루틴 ── -->
   <div class="col">
     <div id="plannerGcalArea"></div>
+    <div class="card" id="islandCard">
+      <div class="card-title">🏝️ 오늘의 섬
+        <span style="margin-left:auto;display:flex;gap:4px"><button class="isl-tab" data-isl="island" onclick="setIslandMode('island')">섬</button><button class="isl-tab" data-isl="glass" onclick="setIslandMode('glass')">물·잠</button></span>
+      </div>
+      <div id="islandBox" style="height:190px;border-radius:12px;position:relative;overflow:hidden;background:linear-gradient(#bfe3ff,#f3f9ff)"></div>
+      <div id="islandCap" style="font-size:12px;color:#4b5563;margin-top:7px;line-height:1.6"></div>
+    </div>
     <div class="card">
       <div class="card-title">✅ 할일 <span class="cnt" id="todoCnt"></span>
         <a class="app-link" href="app.html#tab-todo" target="_blank" rel="noopener">📱 비서앱</a>
@@ -405,7 +416,7 @@
       <div class="tt-head"><div>시간</div><div class="th-plan">PLAN (계획)</div><div class="th-do">DO (실제 한 일)</div></div>
       <div id="timetable"><div style="text-align:center;padding:40px 0;color:#9096ab;font-size:13px">☁️ 최신 기록을 불러오는 중...</div></div>
       <div id="daySummary" style="border-top:2px solid #e8eaf2;padding:10px 14px;font-size:13px;font-weight:700;color:#444"></div>
-      <div id="plannerVer" style="text-align:right;font-size:10px;color:#b8bcc8;padding:0 14px 6px">버전 12/29-a</div>
+      <div id="plannerVer" style="text-align:right;font-size:10px;color:#b8bcc8;padding:0 14px 6px">버전 1/1-a</div>
     </div>
   </div>
 
@@ -2256,6 +2267,7 @@ function saveRecord(silent) {
     sl[t] = { ...(sl[t] || {}), wake: wake || '' };
     stampSleep(sl, t, y);
     save('sleepLog', sl);
+    if (ISL.st === 'ready' && islandMode() === 'glass') renderIsland();
     saved.push(sl[t].sleepMin ? `수면 ${sleepHm(sl[t].sleepMin)}` : '수면');
   }
   const w = parseFloat(document.getElementById('recWeight').value);
@@ -2362,6 +2374,51 @@ function renderStockTicker() {
   el.style.color = up ? '#e5383b' : dn ? '#1e6fd9' : '#666';
   el.textContent = `📈 홍한나 ${Math.round(price).toLocaleString('ko-KR')}원 ${up ? '▲' : dn ? '▼' : '보합 '}${Math.abs(pct).toFixed(2)}% · ${c.pts}/${T.target}점${coreReq && !c.coreHit ? ' · ⭐ 오늘 필수' : ''}`;
 }
+// ============================================================
+// 🏝️ 오늘의 섬 (그리기는 voxisland.js — 주식앱·비서앱과 같은 파일)
+// 섬: 오늘 루틴을 하나 체크할 때마다 나무가 쑥 자라고, 다 하면 벚꽃·꽃잎. 물·잠: 유리컵 두 개가 차오름
+// three.js를 못 불러오면(오프라인 등) 카드를 숨긴다
+// ============================================================
+const ISL = { st: 'idle', views: {}, cur: '' };
+const WATER_GOAL = 8, SLEEP_GOAL_MIN = 450;
+function islandData() {
+  const rs = load('routines', []).filter(r => !r.paused && isScheduledOn(r, viewDate));
+  const done = rs.filter(r => (r.doneDates || []).includes(viewDate)).length;
+  const water = +(load('waterLog', {})[viewDate] || 0);
+  const sm = +((load('sleepLog', {})[viewDate] || {}).sleepMin || 0);
+  return { total: rs.length, done, water, sleepMin: sm };
+}
+function islandMode() { try { return localStorage.getItem('islandMode') === 'glass' ? 'glass' : 'island'; } catch (e) { return 'island'; } }
+function setIslandMode(m) { try { localStorage.setItem('islandMode', m); } catch (e) {} renderIsland(); }
+function addWater(n) {
+  const w = load('waterLog', {}); w[viewDate] = Math.max(0, Math.min(20, (+w[viewDate] || 0) + n)); save('waterLog', w);
+  if (n > 0 && w[viewDate] === WATER_GOAL) showToast('💧 물 8잔 다 마셨어!');
+  renderIsland();
+}
+function renderIsland() {
+  const card = document.getElementById('islandCard'); if (!card) return;
+  if (ISL.st === 'fail') { card.style.display = 'none'; return; }
+  const d = islandData(), mode = islandMode();
+  card.querySelectorAll('[data-isl]').forEach(b => b.classList.toggle('on', b.dataset.isl === mode));
+  const hm = m => `${Math.floor(m / 60)}시간${m % 60 ? ` ${m % 60}분` : ''}`;
+  document.getElementById('islandCap').innerHTML = mode === 'island'
+    ? (d.total ? `🌳 오늘 루틴 <b>${d.done}/${d.total}</b> · 체크할 때마다 나무 한 그루${d.done >= d.total ? ' · 🌸 다 했어! 벚꽃 만개' : ' · 다 하면 벚꽃'}` : '오늘 예정된 루틴이 없어')
+    : `💧 물 <b>${d.water}/${WATER_GOAL}잔</b> <button class="isl-btn" onclick="addWater(-1)">−</button> <button class="isl-btn" onclick="addWater(1)">＋1잔</button><br>😴 잠 ${d.sleepMin ? `<b>${hm(d.sleepMin)}</b> / ${hm(SLEEP_GOAL_MIN)}` : '아래 오늘기록에 취침·기상을 넣으면 컵이 차'}`;
+  if (ISL.st === 'idle') {
+    if (!window.VoxIsland) { if (!ISL.waitLoad) { ISL.waitLoad = true; window.addEventListener('load', () => renderIsland(), { once: true }); } if (document.readyState !== 'complete') return; ISL.st = 'fail'; card.style.display = 'none'; return; }   // voxisland.js가 아직 안 왔으면 페이지 로드 뒤 다시
+    ISL.st = 'loading';
+    VoxIsland.load().then(() => { ISL.st = 'ready'; renderIsland(); }).catch(() => { ISL.st = 'fail'; card.style.display = 'none'; });
+    return;
+  }
+  if (ISL.st !== 'ready') return;
+  try {
+    const box = document.getElementById('islandBox');
+    const v = ISL.views[mode] || (ISL.views[mode] = VoxIsland.create(mode));
+    const all = d.total > 0 && d.done >= d.total;
+    v.update(mode === 'island' ? { trees: d.done, blossom: all, petals: all, coins: 0 } : { water: d.water / WATER_GOAL, sleep: d.sleepMin / SLEEP_GOAL_MIN });
+    if (ISL.cur !== mode || !box.querySelector('canvas') || !v.running()) { v.mount(box); ISL.cur = mode; }
+  } catch (e) { console.error(e); ISL.st = 'fail'; card.style.display = 'none'; }
+}
 function renderAll() {
   renderDateLabel();
   renderStockTicker();
@@ -2370,11 +2427,12 @@ function renderAll() {
   renderTimetable();
   renderCeo();
   loadRecord();
+  renderIsland();
 }
 
 // 다른 탭(비서앱)에서 데이터가 바뀌면 자동 새로고침
 window.addEventListener('storage', e => {
-  if (['todos','routines','ceoDaily','catNames','plannerData','books','stories'].includes(e.key)) renderAll();
+  if (['todos','routines','ceoDaily','catNames','plannerData','books','stories','waterLog','sleepLog'].includes(e.key)) renderAll();
 });
 
 // ============================================================
@@ -2392,7 +2450,7 @@ const FIREBASE_CONFIG = {
 // 플래너가 쓰는 키만 동기화
 const PLANNER_SYNC_KEYS = [
   'todos','routines','catNames','ceoDaily','plannerData','routineLog',
-  'gratitude','reflections','sleepLog','phoneUsage','moods','moodEnergy','weightLog',
+  'gratitude','reflections','sleepLog','waterLog','phoneUsage','moods','moodEnergy','weightLog',
   'stories',   // 🎓 수업 단편 (비서앱 단편소설탭)
   'books','giveUpShelf','hallOfFame'   // 📚 지금 읽는 책 (비서앱 독서탭)
 ];
@@ -2552,7 +2610,7 @@ setInterval(() => {
 // 🆕 새 버전 알림 — 고칠 때마다 APP_VER를 바꾼다 (CLAUDE.md 참고)
 //  ① 사이트에 새 버전이 올라왔는데 이 화면이 예전 것 → "새 버전 나옴 · 눌러서 새로고침"
 //  ② 저장소(master)엔 새 버전이 있는데 15분 넘게 사이트에 반영 안 됨 → "반영 멈춤" 경고 (Netlify 크레딧 소진 같은 경우)
-const APP_VER = '12/29-a';
+const APP_VER = '1/1-a';
 (function () {
   const file = (location.pathname.split('/').pop() || 'index.html');
   const RAW = 'https://raw.githubusercontent.com/danmi0709-collab/claude-work/master/' + file;

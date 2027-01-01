@@ -44,3 +44,10 @@
 - 실제 배포되는 브랜치는 master야. 세션이 별도 작업 브랜치(feature branch)에서 커밋했다면, 끝날 때 반드시 master까지 merge하고 push해줘. master에 안 들어가면 사이트(Netlify/Vercel)에 반영이 안 돼
 - 2026-12-15: Netlify 팀 크레딧 소진으로 production 배포가 멈춤(Skipped). 지금 확실히 반영되는 곳은 GitHub Pages: https://danmi0709-collab.github.io/claude-work/planner.html (루트에 `.nojekyll`이 있어야 빌드됨. 지우지 말 것). push 후 actions/runs의 'pages build and deployment' 성공까지 확인한다.
 - planner.html·app.html을 고치면 맨 아래 `const APP_VER = '…'`를 새 값(예: 12/16-a)으로 바꾼다. 화면이 사이트·저장소 버전과 비교해 '🆕 새 버전 나옴'·'⚠️ 반영 멈춤' 알림을 띄우는 기준이다.
+
+## 🏝️ 섬·유리컵 (voxisland.js)
+- `voxisland.js`는 주식앱(gagyebu 저장소 `stock/voxisland.js`)과 같은 파일이다. 고치면 두 저장소 모두 맞춘다.
+- 하루 플래너: 왼쪽 맨 위 "🏝️ 오늘의 섬" 카드(섬/물·잠 전환). 비서앱: 루틴 탭 위 섬, 건강 탭 위 물·잠 컵.
+- 섬 나무 = 그날 예정 루틴 중 체크한 수(최대 12그루), 다 하면 벚꽃·꽃잎. 컵 = 물 `waterLog[날짜]`/8잔, 잠 `sleepLog[날짜].sleepMin`/450분.
+- `waterLog`는 새로 만든 기록이다(Firebase 동기화 키에 포함). three.js r128은 cdnjs에서 카드가 보일 때 불러오고, 실패하면 카드를 숨긴다.
+- 비서앱 쪽 연결 코드는 앱이 켜지는 중에도 불리므로 `const`/`let` 전역을 쓰지 않는다(`vxa()`). 전에 const 때문에 앱 초기화가 멈춘 적이 있다.
